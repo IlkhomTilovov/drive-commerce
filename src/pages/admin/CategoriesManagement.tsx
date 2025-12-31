@@ -14,13 +14,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -30,20 +23,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { slugify } from '@/lib/utils';
+import CategoryModal from '@/components/admin/CategoryModal';
 
 interface CategoryFormData {
   brand_id: string;
@@ -53,7 +37,16 @@ interface CategoryFormData {
   description_uz: string;
   description_ru: string;
   description_en: string;
+  image_url: string;
+  slug: string;
+  seo_title_uz: string;
+  seo_title_ru: string;
+  seo_title_en: string;
+  seo_description_uz: string;
+  seo_description_ru: string;
+  seo_description_en: string;
   is_active: boolean;
+  is_indexable: boolean;
 }
 
 const initialFormData: CategoryFormData = {
@@ -64,7 +57,16 @@ const initialFormData: CategoryFormData = {
   description_uz: '',
   description_ru: '',
   description_en: '',
+  image_url: '',
+  slug: '',
+  seo_title_uz: '',
+  seo_title_ru: '',
+  seo_title_en: '',
+  seo_description_uz: '',
+  seo_description_ru: '',
+  seo_description_en: '',
   is_active: true,
+  is_indexable: true,
 };
 
 const CategoriesManagement: React.FC = () => {
@@ -83,7 +85,7 @@ const CategoriesManagement: React.FC = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('brands')
-        .select('id, name_uz')
+        .select('id, name_uz, is_active')
         .order('name_uz');
       if (error) throw error;
       return data;
@@ -95,10 +97,7 @@ const CategoriesManagement: React.FC = () => {
     queryFn: async () => {
       let query = supabase
         .from('categories')
-        .select(`
-          *,
-          brand:brands(name_uz)
-        `)
+        .select(`*, brand:brands(name_uz)`)
         .order('sort_order', { ascending: true });
 
       if (search) {
@@ -113,27 +112,19 @@ const CategoriesManagement: React.FC = () => {
 
   const saveMutation = useMutation({
     mutationFn: async (data: CategoryFormData & { id?: string }) => {
-      const slug = slugify(data.name_en || data.name_uz);
+      const slug = data.slug || slugify(data.name_en || data.name_uz);
       const payload = { ...data, slug };
 
       if (data.id) {
-        const { error } = await supabase
-          .from('categories')
-          .update(payload)
-          .eq('id', data.id);
+        const { error } = await supabase.from('categories').update(payload).eq('id', data.id);
         if (error) throw error;
       } else {
-        const { error } = await supabase
-          .from('categories')
-          .insert(payload);
+        const { error } = await supabase.from('categories').insert(payload);
         if (error) throw error;
       }
     },
-    onSuccess: () => {
+    onSuccess: (_, __, context) => {
       queryClient.invalidateQueries({ queryKey: ['admin-categories'] });
-      setIsDialogOpen(false);
-      setEditingId(null);
-      setFormData(initialFormData);
       toast({ title: 'Muvaffaqiyatli saqlandi!' });
     },
     onError: (error: Error) => {
@@ -157,7 +148,7 @@ const CategoriesManagement: React.FC = () => {
     },
   });
 
-  const handleEdit = (category: NonNullable<typeof categories>[number]) => {
+  const handleEdit = (category: any) => {
     setEditingId(category.id);
     setFormData({
       brand_id: category.brand_id,
@@ -167,14 +158,30 @@ const CategoriesManagement: React.FC = () => {
       description_uz: category.description_uz || '',
       description_ru: category.description_ru || '',
       description_en: category.description_en || '',
+      image_url: category.image_url || '',
+      slug: category.slug || '',
+      seo_title_uz: category.seo_title_uz || '',
+      seo_title_ru: category.seo_title_ru || '',
+      seo_title_en: category.seo_title_en || '',
+      seo_description_uz: category.seo_description_uz || '',
+      seo_description_ru: category.seo_description_ru || '',
+      seo_description_en: category.seo_description_en || '',
       is_active: category.is_active,
+      is_indexable: category.is_indexable ?? true,
     });
     setIsDialogOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    saveMutation.mutate({ ...formData, id: editingId || undefined });
+  const handleSave = (continueEditing = false) => {
+    saveMutation.mutate({ ...formData, id: editingId || undefined }, {
+      onSuccess: () => {
+        if (!continueEditing) {
+          setIsDialogOpen(false);
+          setEditingId(null);
+          setFormData(initialFormData);
+        }
+      },
+    });
   };
 
   return (
@@ -273,109 +280,17 @@ const CategoriesManagement: React.FC = () => {
         </Card>
       </div>
 
-      {/* Form Dialog */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{editingId ? 'Kategoriyani tahrirlash' : 'Yangi kategoriya'}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Brend *</Label>
-              <Select
-                value={formData.brand_id}
-                onValueChange={(value) => setFormData({ ...formData, brand_id: value })}
-                required
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Brendni tanlang" />
-                </SelectTrigger>
-                <SelectContent>
-                  {brands?.map((brand) => (
-                    <SelectItem key={brand.id} value={brand.id}>
-                      {brand.name_uz}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+      <CategoryModal
+        open={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+        editingId={editingId}
+        formData={formData}
+        setFormData={setFormData}
+        onSave={handleSave}
+        isSaving={saveMutation.isPending}
+        brands={brands || []}
+      />
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-2">
-                <Label>Nomi (UZ) *</Label>
-                <Input
-                  value={formData.name_uz}
-                  onChange={(e) => setFormData({ ...formData, name_uz: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Nomi (RU) *</Label>
-                <Input
-                  value={formData.name_ru}
-                  onChange={(e) => setFormData({ ...formData, name_ru: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Nomi (EN) *</Label>
-                <Input
-                  value={formData.name_en}
-                  onChange={(e) => setFormData({ ...formData, name_en: e.target.value })}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-2">
-                <Label>Tavsif (UZ)</Label>
-                <Textarea
-                  value={formData.description_uz}
-                  onChange={(e) => setFormData({ ...formData, description_uz: e.target.value })}
-                  rows={3}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Tavsif (RU)</Label>
-                <Textarea
-                  value={formData.description_ru}
-                  onChange={(e) => setFormData({ ...formData, description_ru: e.target.value })}
-                  rows={3}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Tavsif (EN)</Label>
-                <Textarea
-                  value={formData.description_en}
-                  onChange={(e) => setFormData({ ...formData, description_en: e.target.value })}
-                  rows={3}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Switch
-                checked={formData.is_active}
-                onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
-              />
-              <Label>Faol</Label>
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                Bekor qilish
-              </Button>
-              <Button type="submit" disabled={saveMutation.isPending}>
-                {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Saqlash
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirmation */}
       <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
