@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Plus, Pencil, Trash2, Search, Loader2 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Plus, Pencil, Trash2, Search, Loader2, Globe } from 'lucide-react';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -14,13 +14,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -30,13 +23,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Switch } from '@/components/ui/switch';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { slugify } from '@/lib/utils';
+import BrandModal from '@/components/admin/BrandModal';
 
 interface BrandFormData {
   name_uz: string;
@@ -47,12 +38,14 @@ interface BrandFormData {
   description_en: string;
   logo_url: string;
   is_active: boolean;
+  is_indexable: boolean;
   seo_title_uz: string;
   seo_title_ru: string;
   seo_title_en: string;
   seo_description_uz: string;
   seo_description_ru: string;
   seo_description_en: string;
+  slug: string;
 }
 
 const initialFormData: BrandFormData = {
@@ -64,12 +57,14 @@ const initialFormData: BrandFormData = {
   description_en: '',
   logo_url: '',
   is_active: true,
+  is_indexable: true,
   seo_title_uz: '',
   seo_title_ru: '',
   seo_title_en: '',
   seo_description_uz: '',
   seo_description_ru: '',
   seo_description_en: '',
+  slug: '',
 };
 
 const BrandsManagement: React.FC = () => {
@@ -102,9 +97,8 @@ const BrandsManagement: React.FC = () => {
   });
 
   const saveMutation = useMutation({
-    mutationFn: async (data: BrandFormData & { id?: string }) => {
-      const slug = slugify(data.name_en || data.name_uz);
-      const payload = { ...data, slug };
+    mutationFn: async ({ data, continueEditing }: { data: BrandFormData & { id?: string }; continueEditing?: boolean }) => {
+      const payload = { ...data };
 
       if (data.id) {
         const { error } = await supabase
@@ -118,12 +112,15 @@ const BrandsManagement: React.FC = () => {
           .insert(payload);
         if (error) throw error;
       }
+      return { continueEditing };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ['admin-brands'] });
-      setIsDialogOpen(false);
-      setEditingId(null);
-      setFormData(initialFormData);
+      if (!result?.continueEditing) {
+        setIsDialogOpen(false);
+        setEditingId(null);
+        setFormData(initialFormData);
+      }
       toast({ title: 'Muvaffaqiyatli saqlandi!' });
     },
     onError: (error: Error) => {
@@ -147,7 +144,7 @@ const BrandsManagement: React.FC = () => {
     },
   });
 
-  const handleEdit = (brand: typeof brands extends (infer T)[] ? T : never) => {
+  const handleEdit = (brand: NonNullable<typeof brands>[number]) => {
     setEditingId(brand.id);
     setFormData({
       name_uz: brand.name_uz,
@@ -158,12 +155,14 @@ const BrandsManagement: React.FC = () => {
       description_en: brand.description_en || '',
       logo_url: brand.logo_url || '',
       is_active: brand.is_active,
+      is_indexable: (brand as any).is_indexable ?? true,
       seo_title_uz: brand.seo_title_uz || '',
       seo_title_ru: brand.seo_title_ru || '',
       seo_title_en: brand.seo_title_en || '',
       seo_description_uz: brand.seo_description_uz || '',
       seo_description_ru: brand.seo_description_ru || '',
       seo_description_en: brand.seo_description_en || '',
+      slug: brand.slug || '',
     });
     setIsDialogOpen(true);
   };
@@ -173,9 +172,8 @@ const BrandsManagement: React.FC = () => {
     setIsDeleteOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    saveMutation.mutate({ ...formData, id: editingId || undefined });
+  const handleSave = (continueEditing?: boolean) => {
+    saveMutation.mutate({ data: { ...formData, id: editingId || undefined }, continueEditing });
   };
 
   return (
@@ -259,6 +257,12 @@ const BrandsManagement: React.FC = () => {
                         <Badge variant={brand.is_active ? 'default' : 'secondary'}>
                           {brand.is_active ? 'Faol' : 'Nofaol'}
                         </Badge>
+                        {(brand as any).is_indexable === false && (
+                          <Badge variant="outline" className="ml-1">
+                            <Globe className="mr-1 h-3 w-3" />
+                            No-index
+                          </Badge>
+                        )}
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
@@ -295,96 +299,16 @@ const BrandsManagement: React.FC = () => {
         </Card>
       </div>
 
-      {/* Form Dialog */}
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editingId ? 'Brendni tahrirlash' : 'Yangi brend'}</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-2">
-                <Label>Nomi (UZ) *</Label>
-                <Input
-                  value={formData.name_uz}
-                  onChange={(e) => setFormData({ ...formData, name_uz: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Nomi (RU) *</Label>
-                <Input
-                  value={formData.name_ru}
-                  onChange={(e) => setFormData({ ...formData, name_ru: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Nomi (EN) *</Label>
-                <Input
-                  value={formData.name_en}
-                  onChange={(e) => setFormData({ ...formData, name_en: e.target.value })}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Logo URL</Label>
-              <Input
-                value={formData.logo_url}
-                onChange={(e) => setFormData({ ...formData, logo_url: e.target.value })}
-                placeholder="https://..."
-              />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-2">
-                <Label>Tavsif (UZ)</Label>
-                <Textarea
-                  value={formData.description_uz}
-                  onChange={(e) => setFormData({ ...formData, description_uz: e.target.value })}
-                  rows={3}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Tavsif (RU)</Label>
-                <Textarea
-                  value={formData.description_ru}
-                  onChange={(e) => setFormData({ ...formData, description_ru: e.target.value })}
-                  rows={3}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Tavsif (EN)</Label>
-                <Textarea
-                  value={formData.description_en}
-                  onChange={(e) => setFormData({ ...formData, description_en: e.target.value })}
-                  rows={3}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Switch
-                checked={formData.is_active}
-                onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
-              />
-              <Label>Faol</Label>
-            </div>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                Bekor qilish
-              </Button>
-              <Button type="submit" disabled={saveMutation.isPending}>
-                {saveMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Saqlash
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {/* Brand Modal */}
+      <BrandModal
+        open={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+        editingId={editingId}
+        formData={formData}
+        setFormData={setFormData}
+        onSave={handleSave}
+        isSaving={saveMutation.isPending}
+      />
 
       {/* Delete Confirmation */}
       <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
