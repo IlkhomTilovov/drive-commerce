@@ -71,7 +71,7 @@ const Brands: React.FC = () => {
                 : brands?.map((brand) => (
                     <Link
                       key={brand.id}
-                      to={`/brands/${brand.slug}`}
+                      to={`/brand/${brand.slug}`}
                       className="group relative overflow-hidden rounded-xl border border-border bg-card p-6 transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5"
                     >
                       {/* Logo */}

@@ -125,7 +125,7 @@ export const FeaturedProducts: React.FC = () => {
                   className="group rounded-xl border border-border bg-card overflow-hidden transition-all hover:border-primary/40 hover:shadow-lg"
                 >
                   {/* Image */}
-                  <Link to={`/products/${product.slug}`} className="block">
+                  <Link to={`/product/${product.slug}`} className="block">
                     <div className="relative aspect-[4/3] overflow-hidden bg-muted/50">
                       {product.images && product.images.length > 0 ? (
                         <img
@@ -170,7 +170,7 @@ export const FeaturedProducts: React.FC = () => {
                     </div>
 
                     {/* Product Name */}
-                    <Link to={`/products/${product.slug}`}>
+                    <Link to={`/product/${product.slug}`}>
                       <h3 className="font-semibold text-foreground leading-tight mb-1 transition-colors group-hover:text-primary line-clamp-2">
                         {getLocalizedField(product, 'name')}
                       </h3>
