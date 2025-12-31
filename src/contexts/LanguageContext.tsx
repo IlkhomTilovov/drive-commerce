@@ -159,10 +159,14 @@ const translations: Record<Language, Record<string, string>> = {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = useState<Language>(() => {
+  const [language, setLanguageState] = useState<Language>('uz');
+
+  useEffect(() => {
     const saved = localStorage.getItem('language');
-    return (saved as Language) || 'uz';
-  });
+    if (saved && ['uz', 'ru', 'en'].includes(saved)) {
+      setLanguageState(saved as Language);
+    }
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('language', language);
