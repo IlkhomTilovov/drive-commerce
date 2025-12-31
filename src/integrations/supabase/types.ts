@@ -43,6 +43,7 @@ export type Database = {
           description_uz: string | null
           id: string
           is_active: boolean
+          is_indexable: boolean
           logo_url: string | null
           name_en: string
           name_ru: string
@@ -64,6 +65,7 @@ export type Database = {
           description_uz?: string | null
           id?: string
           is_active?: boolean
+          is_indexable?: boolean
           logo_url?: string | null
           name_en: string
           name_ru: string
@@ -85,6 +87,7 @@ export type Database = {
           description_uz?: string | null
           id?: string
           is_active?: boolean
+          is_indexable?: boolean
           logo_url?: string | null
           name_en?: string
           name_ru?: string

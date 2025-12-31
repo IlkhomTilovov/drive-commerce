@@ -1,0 +1,632 @@
+import React, { useState, useRef, useCallback } from 'react';
+import { Loader2, Upload, X, Image as ImageIcon, Info, Globe } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
+import { Separator } from '@/components/ui/separator';
+import { Badge } from '@/components/ui/badge';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { slugify } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+
+interface BrandFormData {
+  name_uz: string;
+  name_ru: string;
+  name_en: string;
+  description_uz: string;
+  description_ru: string;
+  description_en: string;
+  logo_url: string;
+  is_active: boolean;
+  is_indexable: boolean;
+  seo_title_uz: string;
+  seo_title_ru: string;
+  seo_title_en: string;
+  seo_description_uz: string;
+  seo_description_ru: string;
+  seo_description_en: string;
+  slug: string;
+}
+
+interface BrandModalProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  editingId: string | null;
+  formData: BrandFormData;
+  setFormData: React.Dispatch<React.SetStateAction<BrandFormData>>;
+  onSave: (continueEditing?: boolean) => void;
+  isSaving: boolean;
+}
+
+const MAX_TITLE_LENGTH = 60;
+const MAX_DESCRIPTION_LENGTH = 160;
+const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
+const ACCEPTED_FORMATS = ['image/jpeg', 'image/png', 'image/svg+xml', 'image/webp'];
+
+const CharacterCounter: React.FC<{ current: number; max: number }> = ({ current, max }) => {
+  const percentage = (current / max) * 100;
+  const isWarning = percentage >= 80 && percentage < 100;
+  const isError = percentage >= 100;
+
+  return (
+    <span
+      className={cn(
+        'text-xs',
+        isError ? 'text-destructive' : isWarning ? 'text-yellow-600' : 'text-muted-foreground'
+      )}
+    >
+      {current}/{max}
+    </span>
+  );
+};
+
+const BrandModal: React.FC<BrandModalProps> = ({
+  open,
+  onOpenChange,
+  editingId,
+  formData,
+  setFormData,
+  onSave,
+  isSaving,
+}) => {
+  const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+
+  // Auto-generate slug from EN name
+  const handleNameEnChange = (value: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      name_en: value,
+      slug: slugify(value),
+    }));
+  };
+
+  const handleFileUpload = async (file: File) => {
+    if (!ACCEPTED_FORMATS.includes(file.type)) {
+      toast({
+        variant: 'destructive',
+        title: 'Noto\'g\'ri format',
+        description: 'Faqat JPG, PNG, SVG, WEBP formatlar qabul qilinadi',
+      });
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      toast({
+        variant: 'destructive',
+        title: 'Fayl juda katta',
+        description: 'Maksimal fayl hajmi 2MB',
+      });
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+      const filePath = `${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('brand-logos')
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('brand-logos')
+        .getPublicUrl(filePath);
+
+      setFormData((prev) => ({ ...prev, logo_url: publicUrl }));
+      toast({ title: 'Logo yuklandi!' });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Yuklashda xatolik',
+        description: error.message,
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    if (formData.logo_url) {
+      try {
+        const urlParts = formData.logo_url.split('/');
+        const fileName = urlParts[urlParts.length - 1];
+        await supabase.storage.from('brand-logos').remove([fileName]);
+      } catch (error) {
+        console.error('Error removing file:', error);
+      }
+    }
+    setFormData((prev) => ({ ...prev, logo_url: '' }));
+  };
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files[0];
+    if (file) handleFileUpload(file);
+  }, []);
+
+  const handleSubmit = (e: React.FormEvent, continueEditing = false) => {
+    e.preventDefault();
+
+    if (formData.name_uz.length < 2 || formData.name_ru.length < 2 || formData.name_en.length < 2) {
+      toast({
+        variant: 'destructive',
+        title: 'Xatolik',
+        description: 'Brend nomi kamida 2 ta belgi bo\'lishi kerak',
+      });
+      return;
+    }
+
+    onSave(continueEditing);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[90vh] w-full max-w-[900px] flex-col p-0">
+        <DialogHeader className="border-b px-6 py-4">
+          <DialogTitle className="flex items-center gap-2 text-xl">
+            {editingId ? 'Brendni tahrirlash' : 'Yangi brend qo\'shish'}
+            {editingId && (
+              <Badge variant="outline" className="ml-2">
+                ID: {editingId.slice(0, 8)}...
+              </Badge>
+            )}
+          </DialogTitle>
+        </DialogHeader>
+
+        <form onSubmit={(e) => handleSubmit(e)} className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex-1 space-y-6 overflow-y-auto px-6 py-4">
+            {/* Section 1: Basic Information */}
+            <section>
+              <h3 className="mb-4 flex items-center gap-2 font-semibold text-foreground">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
+                  1
+                </span>
+                Asosiy ma'lumotlar
+              </h3>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-2">
+                  <Label htmlFor="name_uz">
+                    Nomi (UZ) <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="name_uz"
+                    value={formData.name_uz}
+                    onChange={(e) => setFormData({ ...formData, name_uz: e.target.value })}
+                    placeholder="O'zbek tilida"
+                    required
+                    minLength={2}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="name_ru">
+                    Nomi (RU) <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="name_ru"
+                    value={formData.name_ru}
+                    onChange={(e) => setFormData({ ...formData, name_ru: e.target.value })}
+                    placeholder="На русском"
+                    required
+                    minLength={2}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="name_en">
+                    Nomi (EN) <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="name_en"
+                    value={formData.name_en}
+                    onChange={(e) => handleNameEnChange(e.target.value)}
+                    placeholder="In English"
+                    required
+                    minLength={2}
+                  />
+                </div>
+              </div>
+
+              {/* Auto-generated slug preview */}
+              {formData.slug && (
+                <div className="mt-3 flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+                  <Globe className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-muted-foreground">URL:</span>
+                  <code className="font-mono text-primary">/brand/{formData.slug}</code>
+                </div>
+              )}
+            </section>
+
+            <Separator />
+
+            {/* Section 2: Logo Upload */}
+            <section>
+              <h3 className="mb-4 flex items-center gap-2 font-semibold text-foreground">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
+                  2
+                </span>
+                Brend logosi
+              </h3>
+
+              <div
+                className={cn(
+                  'relative rounded-lg border-2 border-dashed p-6 transition-colors',
+                  isDragging ? 'border-primary bg-primary/5' : 'border-border',
+                  formData.logo_url ? 'bg-muted/30' : ''
+                )}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+              >
+                {formData.logo_url ? (
+                  <div className="flex items-center gap-4">
+                    <div className="relative h-24 w-24 overflow-hidden rounded-lg border bg-background">
+                      <img
+                        src={formData.logo_url}
+                        alt="Brand logo"
+                        className="h-full w-full object-contain p-2"
+                      />
+                    </div>
+                    <div className="flex-1 space-y-2">
+                      <p className="text-sm font-medium">Logo yuklangan</p>
+                      <p className="text-xs text-muted-foreground">
+                        Yangi logo yuklash uchun tugmani bosing yoki faylni tortib tashlang
+                      </p>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={isUploading}
+                        >
+                          {isUploading ? (
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          ) : (
+                            <Upload className="mr-2 h-4 w-4" />
+                          )}
+                          Almashtirish
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleRemoveLogo}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <X className="mr-2 h-4 w-4" />
+                          O'chirish
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-4 text-center">
+                    <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
+                      <ImageIcon className="h-6 w-6 text-primary" />
+                    </div>
+                    <p className="mb-1 text-sm font-medium">
+                      {isDragging ? 'Faylni shu yerga tashlang' : 'Logo yuklash'}
+                    </p>
+                    <p className="mb-3 text-xs text-muted-foreground">
+                      JPG, PNG, SVG, WEBP (max 2MB)
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={isUploading}
+                    >
+                      {isUploading ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Upload className="mr-2 h-4 w-4" />
+                      )}
+                      + Logo qo'shish
+                    </Button>
+                  </div>
+                )}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.svg,.webp"
+                  className="hidden"
+                  onChange={(e) => e.target.files?.[0] && handleFileUpload(e.target.files[0])}
+                />
+              </div>
+            </section>
+
+            <Separator />
+
+            {/* Section 3: Description */}
+            <section>
+              <h3 className="mb-4 flex items-center gap-2 font-semibold text-foreground">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
+                  3
+                </span>
+                Brend tavsifi
+                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                  (SEO uchun tavsiya: 150-300 belgi)
+                </span>
+              </h3>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="description_uz">Tavsif (UZ)</Label>
+                    <CharacterCounter current={formData.description_uz.length} max={300} />
+                  </div>
+                  <Textarea
+                    id="description_uz"
+                    value={formData.description_uz}
+                    onChange={(e) => setFormData({ ...formData, description_uz: e.target.value })}
+                    placeholder="O'zbek tilida tavsif..."
+                    rows={4}
+                    maxLength={500}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="description_ru">Tavsif (RU)</Label>
+                    <CharacterCounter current={formData.description_ru.length} max={300} />
+                  </div>
+                  <Textarea
+                    id="description_ru"
+                    value={formData.description_ru}
+                    onChange={(e) => setFormData({ ...formData, description_ru: e.target.value })}
+                    placeholder="Описание на русском..."
+                    rows={4}
+                    maxLength={500}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="description_en">Tavsif (EN)</Label>
+                    <CharacterCounter current={formData.description_en.length} max={300} />
+                  </div>
+                  <Textarea
+                    id="description_en"
+                    value={formData.description_en}
+                    onChange={(e) => setFormData({ ...formData, description_en: e.target.value })}
+                    placeholder="Description in English..."
+                    rows={4}
+                    maxLength={500}
+                  />
+                </div>
+              </div>
+            </section>
+
+            <Separator />
+
+            {/* Section 4: SEO Settings */}
+            <section>
+              <h3 className="mb-4 flex items-center gap-2 font-semibold text-foreground">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
+                  4
+                </span>
+                SEO sozlamalari
+                <Badge variant="secondary" className="ml-2">
+                  Google uchun muhim
+                </Badge>
+              </h3>
+
+              {/* SEO Slug */}
+              <div className="mb-4 space-y-2">
+                <Label htmlFor="slug">SEO Slug</Label>
+                <Input
+                  id="slug"
+                  value={formData.slug}
+                  onChange={(e) => setFormData({ ...formData, slug: slugify(e.target.value) })}
+                  placeholder="brend-nomi"
+                  className="font-mono"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Avtomatik yaratiladi, kerak bo'lsa o'zgartiring
+                </p>
+              </div>
+
+              {/* SEO Title */}
+              <div className="mb-4 grid gap-4 sm:grid-cols-3">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="seo_title_uz">SEO Title (UZ)</Label>
+                    <CharacterCounter current={formData.seo_title_uz.length} max={MAX_TITLE_LENGTH} />
+                  </div>
+                  <Input
+                    id="seo_title_uz"
+                    value={formData.seo_title_uz}
+                    onChange={(e) => setFormData({ ...formData, seo_title_uz: e.target.value })}
+                    placeholder="SEO sarlavha (UZ)"
+                    maxLength={MAX_TITLE_LENGTH}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="seo_title_ru">SEO Title (RU)</Label>
+                    <CharacterCounter current={formData.seo_title_ru.length} max={MAX_TITLE_LENGTH} />
+                  </div>
+                  <Input
+                    id="seo_title_ru"
+                    value={formData.seo_title_ru}
+                    onChange={(e) => setFormData({ ...formData, seo_title_ru: e.target.value })}
+                    placeholder="SEO заголовок (RU)"
+                    maxLength={MAX_TITLE_LENGTH}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="seo_title_en">SEO Title (EN)</Label>
+                    <CharacterCounter current={formData.seo_title_en.length} max={MAX_TITLE_LENGTH} />
+                  </div>
+                  <Input
+                    id="seo_title_en"
+                    value={formData.seo_title_en}
+                    onChange={(e) => setFormData({ ...formData, seo_title_en: e.target.value })}
+                    placeholder="SEO Title (EN)"
+                    maxLength={MAX_TITLE_LENGTH}
+                  />
+                </div>
+              </div>
+
+              {/* SEO Description */}
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="seo_description_uz">SEO Description (UZ)</Label>
+                    <CharacterCounter
+                      current={formData.seo_description_uz.length}
+                      max={MAX_DESCRIPTION_LENGTH}
+                    />
+                  </div>
+                  <Textarea
+                    id="seo_description_uz"
+                    value={formData.seo_description_uz}
+                    onChange={(e) => setFormData({ ...formData, seo_description_uz: e.target.value })}
+                    placeholder="Meta tavsif (UZ)"
+                    rows={3}
+                    maxLength={MAX_DESCRIPTION_LENGTH}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="seo_description_ru">SEO Description (RU)</Label>
+                    <CharacterCounter
+                      current={formData.seo_description_ru.length}
+                      max={MAX_DESCRIPTION_LENGTH}
+                    />
+                  </div>
+                  <Textarea
+                    id="seo_description_ru"
+                    value={formData.seo_description_ru}
+                    onChange={(e) => setFormData({ ...formData, seo_description_ru: e.target.value })}
+                    placeholder="Мета-описание (RU)"
+                    rows={3}
+                    maxLength={MAX_DESCRIPTION_LENGTH}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="seo_description_en">SEO Description (EN)</Label>
+                    <CharacterCounter
+                      current={formData.seo_description_en.length}
+                      max={MAX_DESCRIPTION_LENGTH}
+                    />
+                  </div>
+                  <Textarea
+                    id="seo_description_en"
+                    value={formData.seo_description_en}
+                    onChange={(e) => setFormData({ ...formData, seo_description_en: e.target.value })}
+                    placeholder="Meta description (EN)"
+                    rows={3}
+                    maxLength={MAX_DESCRIPTION_LENGTH}
+                  />
+                </div>
+              </div>
+
+              {/* Google Indexing Toggle */}
+              <div className="mt-4 flex items-center gap-4 rounded-lg border bg-muted/30 p-4">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
+                  <Globe className="h-5 w-5 text-primary" />
+                </div>
+                <div className="flex-1">
+                  <p className="font-medium">Google indekslash</p>
+                  <p className="text-sm text-muted-foreground">
+                    Brend sahifasini qidiruv tizimlarida ko'rsatish
+                  </p>
+                </div>
+                <Switch
+                  checked={formData.is_indexable}
+                  onCheckedChange={(checked) => setFormData({ ...formData, is_indexable: checked })}
+                />
+              </div>
+            </section>
+
+            <Separator />
+
+            {/* Section 5: Status */}
+            <section>
+              <h3 className="mb-4 flex items-center gap-2 font-semibold text-foreground">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs text-primary-foreground">
+                  5
+                </span>
+                Holat va ko'rinish
+              </h3>
+
+              <div className="flex items-center gap-4 rounded-lg border p-4">
+                <div className="flex-1">
+                  <p className="font-medium">Brend faol</p>
+                  <p className="text-sm text-muted-foreground">
+                    Nofaol qilinganda brend, kategoriyalar va mahsulotlar yashiriladi
+                  </p>
+                </div>
+                <Switch
+                  checked={formData.is_active}
+                  onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
+                />
+              </div>
+
+              {!formData.is_active && (
+                <div className="mt-3 flex items-start gap-2 rounded-lg border border-yellow-200 bg-yellow-50 p-3 dark:border-yellow-900 dark:bg-yellow-950">
+                  <Info className="mt-0.5 h-4 w-4 text-yellow-600" />
+                  <p className="text-sm text-yellow-800 dark:text-yellow-200">
+                    Bu brend nofaol. Brend va unga tegishli barcha kategoriyalar va mahsulotlar
+                    saytda ko'rinmaydi.
+                  </p>
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Sticky Footer */}
+          <DialogFooter className="flex-shrink-0 gap-2 border-t bg-muted/30 px-6 py-4">
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Bekor qilish
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={(e) => handleSubmit(e, true)}
+              disabled={isSaving}
+            >
+              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Saqlash va davom etish
+            </Button>
+            <Button type="submit" disabled={isSaving} className="bg-gradient-primary">
+              {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Saqlash
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+export default BrandModal;
