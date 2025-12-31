@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, Search, ShoppingCart, User, ChevronDown } from 'lucide-react';
+import { Menu, X, Search, User, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useLanguage, Language } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { cn } from '@/lib/utils';
 
 const languages: { code: Language; label: string; flag: string }[] = [
@@ -93,6 +94,9 @@ export const Header: React.FC = () => {
             )}
           </div>
 
+          {/* Theme Toggle */}
+          <ThemeToggle variant="dropdown" />
+
           {/* Language Switcher */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -102,7 +106,7 @@ export const Header: React.FC = () => {
                 <ChevronDown className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="z-50 bg-popover border border-border">
               {languages.map((lang) => (
                 <DropdownMenuItem
                   key={lang.code}

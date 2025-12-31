@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { ThemeProvider } from "@/contexts/ThemeContext";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Brands from "./pages/Brands";
@@ -29,7 +30,8 @@ const queryClient = new QueryClient();
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <HelmetProvider>
-      <LanguageProvider>
+      <ThemeProvider>
+        <LanguageProvider>
         <AuthProvider>
           <TooltipProvider>
             <Toaster />
@@ -64,6 +66,7 @@ const App = () => (
           </TooltipProvider>
         </AuthProvider>
       </LanguageProvider>
+      </ThemeProvider>
     </HelmetProvider>
   </QueryClientProvider>
 );
