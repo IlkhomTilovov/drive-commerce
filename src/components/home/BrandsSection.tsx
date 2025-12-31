@@ -8,7 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export const BrandsSection: React.FC = () => {
-  const { t, getLocalizedField } = useLanguage();
+  const { language, getLocalizedField } = useLanguage();
 
   const { data: brands, isLoading } = useQuery({
     queryKey: ['brands-featured'],
@@ -25,49 +25,83 @@ export const BrandsSection: React.FC = () => {
     },
   });
 
+  const texts = {
+    title: {
+      uz: 'Mashhur brendlar',
+      ru: 'Популярные бренды',
+      en: 'Popular Brands',
+    },
+    subtitle: {
+      uz: 'Dunyoning eng yirik avtomobil brendlaridan sifatli qismlar',
+      ru: 'Качественные запчасти от крупнейших мировых автомобильных брендов',
+      en: 'Quality parts from the world\'s largest automotive brands',
+    },
+    viewAll: {
+      uz: 'Barcha brendlar',
+      ru: 'Все бренды',
+      en: 'All Brands',
+    },
+    noResults: {
+      uz: 'Brendlar topilmadi',
+      ru: 'Бренды не найдены',
+      en: 'No brands found',
+    },
+  };
+
   return (
-    <section className="py-16 lg:py-24">
+    <section className="py-16 lg:py-20 bg-background">
       <div className="container">
         {/* Header */}
-        <div className="mb-12 flex flex-col items-center justify-between gap-4 sm:flex-row">
+        <div className="mb-10 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <h2 className="mb-2 font-display text-3xl font-bold">{t('brands.title')}</h2>
-            <p className="text-muted-foreground">{t('brands.subtitle')}</p>
+            <h2 className="mb-2 font-display text-2xl font-bold text-foreground sm:text-3xl">
+              {texts.title[language]}
+            </h2>
+            <p className="text-muted-foreground text-sm sm:text-base">
+              {texts.subtitle[language]}
+            </p>
           </div>
-          <Button variant="outline" className="gap-2" asChild>
+          <Button 
+            variant="outline" 
+            className="gap-2 rounded-full border-border hover:border-primary hover:text-primary" 
+            asChild
+          >
             <Link to="/brands">
-              {t('brands.viewAll')}
+              {texts.viewAll[language]}
               <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>
         </div>
 
         {/* Brands Grid */}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-8">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
           {isLoading
             ? Array.from({ length: 8 }).map((_, i) => (
-                <Skeleton key={i} className="aspect-square rounded-xl" />
+                <div key={i} className="flex flex-col items-center justify-center rounded-xl border border-border bg-card p-6">
+                  <Skeleton className="h-12 w-12 rounded-lg mb-3" />
+                  <Skeleton className="h-4 w-16" />
+                </div>
               ))
             : brands?.map((brand) => (
                 <Link
                   key={brand.id}
                   to={`/brands/${brand.slug}`}
-                  className="group flex aspect-square flex-col items-center justify-center rounded-xl border border-border bg-card p-4 transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5"
+                  className="group flex flex-col items-center justify-center rounded-xl border border-border bg-card p-5 sm:p-6 transition-all hover:border-primary/40 hover:shadow-md"
                 >
                   {brand.logo_url ? (
                     <img
                       src={brand.logo_url}
                       alt={getLocalizedField(brand, 'name')}
-                      className="mb-2 h-12 w-12 object-contain transition-transform group-hover:scale-110"
+                      className="mb-3 h-10 w-auto max-w-[80px] object-contain transition-transform group-hover:scale-110 sm:h-12"
                     />
                   ) : (
-                    <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-primary">
-                      <span className="font-display text-lg font-bold text-primary-foreground">
+                    <div className="mb-3 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg bg-muted">
+                      <span className="font-display text-lg font-bold text-muted-foreground">
                         {getLocalizedField(brand, 'name').charAt(0)}
                       </span>
                     </div>
                   )}
-                  <span className="text-center text-sm font-medium text-muted-foreground transition-colors group-hover:text-foreground">
+                  <span className="text-center text-xs font-medium text-foreground sm:text-sm">
                     {getLocalizedField(brand, 'name')}
                   </span>
                 </Link>
@@ -80,7 +114,7 @@ export const BrandsSection: React.FC = () => {
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
               <span className="text-2xl">🚗</span>
             </div>
-            <p className="text-muted-foreground">{t('noResults')}</p>
+            <p className="text-muted-foreground">{texts.noResults[language]}</p>
           </div>
         )}
       </div>
