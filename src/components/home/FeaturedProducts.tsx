@@ -18,7 +18,17 @@ export const FeaturedProducts: React.FC = () => {
       const { data, error } = await supabase
         .from('products')
         .select(`
-          *,
+          id,
+          name_uz,
+          name_ru,
+          name_en,
+          slug,
+          sku,
+          selling_price,
+          quantity,
+          images,
+          brand_id,
+          category_id,
           brand:brands(name_uz, name_ru, name_en, slug),
           category:categories(name_uz, name_ru, name_en, slug)
         `)

@@ -352,113 +352,11 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "stock_movements_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "products_public"
-            referencedColumns: ["id"]
-          },
         ]
       }
     }
     Views: {
-      products_public: {
-        Row: {
-          brand_id: string | null
-          category_id: string | null
-          created_at: string | null
-          description_en: string | null
-          description_ru: string | null
-          description_uz: string | null
-          id: string | null
-          images: string[] | null
-          is_active: boolean | null
-          min_stock_level: number | null
-          name_en: string | null
-          name_ru: string | null
-          name_uz: string | null
-          quantity: number | null
-          selling_price: number | null
-          seo_description_en: string | null
-          seo_description_ru: string | null
-          seo_description_uz: string | null
-          seo_title_en: string | null
-          seo_title_ru: string | null
-          seo_title_uz: string | null
-          sku: string | null
-          slug: string | null
-          updated_at: string | null
-        }
-        Insert: {
-          brand_id?: string | null
-          category_id?: string | null
-          created_at?: string | null
-          description_en?: string | null
-          description_ru?: string | null
-          description_uz?: string | null
-          id?: string | null
-          images?: string[] | null
-          is_active?: boolean | null
-          min_stock_level?: number | null
-          name_en?: string | null
-          name_ru?: string | null
-          name_uz?: string | null
-          quantity?: number | null
-          selling_price?: number | null
-          seo_description_en?: string | null
-          seo_description_ru?: string | null
-          seo_description_uz?: string | null
-          seo_title_en?: string | null
-          seo_title_ru?: string | null
-          seo_title_uz?: string | null
-          sku?: string | null
-          slug?: string | null
-          updated_at?: string | null
-        }
-        Update: {
-          brand_id?: string | null
-          category_id?: string | null
-          created_at?: string | null
-          description_en?: string | null
-          description_ru?: string | null
-          description_uz?: string | null
-          id?: string | null
-          images?: string[] | null
-          is_active?: boolean | null
-          min_stock_level?: number | null
-          name_en?: string | null
-          name_ru?: string | null
-          name_uz?: string | null
-          quantity?: number | null
-          selling_price?: number | null
-          seo_description_en?: string | null
-          seo_description_ru?: string | null
-          seo_description_uz?: string | null
-          seo_title_en?: string | null
-          seo_title_ru?: string | null
-          seo_title_uz?: string | null
-          sku?: string | null
-          slug?: string | null
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "products_brand_id_fkey"
-            columns: ["brand_id"]
-            isOneToOne: false
-            referencedRelation: "brands"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "products_category_id_fkey"
-            columns: ["category_id"]
-            isOneToOne: false
-            referencedRelation: "categories"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
+      [_ in never]: never
     }
     Functions: {
       has_admin_role: { Args: { _user_id: string }; Returns: boolean }
