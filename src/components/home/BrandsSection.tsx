@@ -85,7 +85,7 @@ export const BrandsSection: React.FC = () => {
             : brands?.map((brand) => (
                 <Link
                   key={brand.id}
-                  to={`/brands/${brand.slug}`}
+                  to={`/brand/${brand.slug}`}
                   className="group flex flex-col items-center justify-center rounded-xl border border-border bg-card p-5 sm:p-6 transition-all hover:border-primary/40 hover:shadow-md"
                 >
                   {brand.logo_url ? (

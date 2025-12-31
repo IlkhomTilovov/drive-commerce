@@ -11,8 +11,11 @@ import { ScrollToTop } from "@/components/ScrollToTop";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Brands from "./pages/Brands";
+import BrandDetail from "./pages/BrandDetail";
 import Categories from "./pages/Categories";
+import CategoryDetail from "./pages/CategoryDetail";
 import Products from "./pages/Products";
+import ProductDetail from "./pages/ProductDetail";
 import Contact from "./pages/Contact";
 import NotFound from "./pages/NotFound";
 
@@ -43,12 +46,19 @@ const App = () => (
                 {/* Public Routes */}
                 <Route path="/" element={<Index />} />
                 <Route path="/auth" element={<Auth />} />
+                
+                {/* Brands */}
                 <Route path="/brands" element={<Brands />} />
-                <Route path="/brands/:slug" element={<Brands />} />
+                <Route path="/brand/:slug" element={<BrandDetail />} />
+                
+                {/* Categories */}
                 <Route path="/categories" element={<Categories />} />
-                <Route path="/categories/:brandSlug/:slug" element={<Categories />} />
+                <Route path="/brand/:brandSlug/category/:categorySlug" element={<CategoryDetail />} />
+                
+                {/* Products */}
                 <Route path="/products" element={<Products />} />
-                <Route path="/products/:slug" element={<Products />} />
+                <Route path="/product/:slug" element={<ProductDetail />} />
+                
                 <Route path="/contact" element={<Contact />} />
 
                 {/* Admin Routes */}
