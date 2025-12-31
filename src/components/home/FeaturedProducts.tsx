@@ -9,35 +9,82 @@ import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatPrice } from '@/lib/utils';
 
+// Type for public product view (excludes sensitive data)
+interface PublicProduct {
+  id: string;
+  name_uz: string;
+  name_ru: string;
+  name_en: string;
+  slug: string;
+  sku: string;
+  selling_price: number;
+  in_stock: boolean;
+  images: string[] | null;
+  brand_id: string;
+  category_id: string;
+  brand?: {
+    id: string;
+    name_uz: string;
+    name_ru: string;
+    name_en: string;
+    slug: string;
+  } | null;
+  category?: {
+    id: string;
+    name_uz: string;
+    name_ru: string;
+    name_en: string;
+    slug: string;
+  } | null;
+}
+
 export const FeaturedProducts: React.FC = () => {
   const { getLocalizedField, language } = useLanguage();
 
   const { data: products, isLoading } = useQuery({
     queryKey: ['products-featured'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('products')
-        .select(`
-          id,
-          name_uz,
-          name_ru,
-          name_en,
-          slug,
-          sku,
-          selling_price,
-          quantity,
-          images,
-          brand_id,
-          category_id,
-          brand:brands(name_uz, name_ru, name_en, slug),
-          category:categories(name_uz, name_ru, name_en, slug)
-        `)
-        .eq('is_active', true)
+    queryFn: async (): Promise<PublicProduct[]> => {
+      // Fetch products from public view (no sensitive data)
+      const { data: productsData, error } = await supabase
+        .from('products_public' as any)
+        .select('*')
         .order('created_at', { ascending: false })
         .limit(8);
 
       if (error) throw error;
-      return data;
+      if (!productsData || productsData.length === 0) return [];
+
+      const typedProducts = productsData as unknown as Array<{
+        id: string;
+        name_uz: string;
+        name_ru: string;
+        name_en: string;
+        slug: string;
+        sku: string;
+        selling_price: number;
+        in_stock: boolean;
+        images: string[] | null;
+        brand_id: string;
+        category_id: string;
+      }>;
+
+      // Fetch related brands and categories
+      const brandIds = [...new Set(typedProducts.map(p => p.brand_id))];
+      const categoryIds = [...new Set(typedProducts.map(p => p.category_id))];
+
+      const [brandsResult, categoriesResult] = await Promise.all([
+        supabase.from('brands').select('id, name_uz, name_ru, name_en, slug').in('id', brandIds),
+        supabase.from('categories').select('id, name_uz, name_ru, name_en, slug').in('id', categoryIds)
+      ]);
+
+      const brandsMap = new Map(brandsResult.data?.map(b => [b.id, b]) || []);
+      const categoriesMap = new Map(categoriesResult.data?.map(c => [c.id, c]) || []);
+
+      return typedProducts.map(product => ({
+        ...product,
+        brand: brandsMap.get(product.brand_id) || null,
+        category: categoriesMap.get(product.category_id) || null
+      }));
     },
   });
 
@@ -130,7 +177,7 @@ export const FeaturedProducts: React.FC = () => {
                       {product.images && product.images.length > 0 ? (
                         <img
                           src={product.images[0]}
-                          alt={getLocalizedField(product, 'name')}
+                          alt={getLocalizedField(product as any, 'name')}
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                         />
                       ) : (
@@ -141,7 +188,7 @@ export const FeaturedProducts: React.FC = () => {
                       
                       {/* Stock Badge */}
                       <div className="absolute right-3 top-3">
-                        {product.quantity > 0 ? (
+                        {product.in_stock ? (
                           <Badge className="bg-emerald-500 hover:bg-emerald-500 text-white gap-1 rounded-full px-3 py-1 text-xs font-medium shadow-sm">
                             <Check className="h-3 w-3" />
                             {texts.inStock[language]}
@@ -161,18 +208,18 @@ export const FeaturedProducts: React.FC = () => {
                     {/* Brand & Category */}
                     <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
                       {product.brand && (
-                        <span className="font-medium">{getLocalizedField(product.brand, 'name')}</span>
+                        <span className="font-medium">{getLocalizedField(product.brand as any, 'name')}</span>
                       )}
                       {product.brand && product.category && <span>•</span>}
                       {product.category && (
-                        <span>{getLocalizedField(product.category, 'name')}</span>
+                        <span>{getLocalizedField(product.category as any, 'name')}</span>
                       )}
                     </div>
 
                     {/* Product Name */}
                     <Link to={`/product/${product.slug}`}>
                       <h3 className="font-semibold text-foreground leading-tight mb-1 transition-colors group-hover:text-primary line-clamp-2">
-                        {getLocalizedField(product, 'name')}
+                        {getLocalizedField(product as any, 'name')}
                       </h3>
                     </Link>
 

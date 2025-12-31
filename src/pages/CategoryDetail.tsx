@@ -13,6 +13,21 @@ import { Button } from '@/components/ui/button';
 import { formatPrice } from '@/lib/utils';
 import NotFound from './NotFound';
 
+// Type for public product view (excludes sensitive data)
+interface PublicProduct {
+  id: string;
+  name_uz: string;
+  name_ru: string;
+  name_en: string;
+  slug: string;
+  sku: string;
+  selling_price: number;
+  in_stock: boolean;
+  images: string[] | null;
+  brand_id: string;
+  category_id: string;
+}
+
 const CategoryDetail: React.FC = () => {
   const { brandSlug, categorySlug } = useParams<{ brandSlug: string; categorySlug: string }>();
   const { language, getLocalizedField } = useLanguage();
@@ -52,30 +67,19 @@ const CategoryDetail: React.FC = () => {
     enabled: !!categorySlug && !!brand?.id,
   });
 
-  // Fetch products for this brand + category
+  // Fetch products for this brand + category (using public view - no sensitive data)
   const { data: products, isLoading: productsLoading } = useQuery({
     queryKey: ['category-products', brand?.id, category?.id],
-    queryFn: async () => {
+    queryFn: async (): Promise<PublicProduct[]> => {
       const { data, error } = await supabase
-        .from('products')
-        .select(`
-          id,
-          name_uz,
-          name_ru,
-          name_en,
-          slug,
-          sku,
-          selling_price,
-          quantity,
-          images
-        `)
+        .from('products_public' as any)
+        .select('*')
         .eq('brand_id', brand!.id)
         .eq('category_id', category!.id)
-        .eq('is_active', true)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      return data;
+      return (data || []) as unknown as PublicProduct[];
     },
     enabled: !!brand?.id && !!category?.id,
   });
@@ -204,7 +208,7 @@ const CategoryDetail: React.FC = () => {
           ) : products && products.length > 0 ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {products.map((product) => {
-                const productName = getLocalizedField(product, 'name');
+                const productName = getLocalizedField(product as any, 'name');
 
                 return (
                   <div
@@ -228,7 +232,7 @@ const CategoryDetail: React.FC = () => {
                         
                         {/* Stock Badge */}
                         <div className="absolute right-3 top-3">
-                          {product.quantity > 0 ? (
+                          {product.in_stock ? (
                             <Badge className="bg-emerald-500 hover:bg-emerald-500 text-white gap-1 rounded-full px-3 py-1 text-xs font-medium">
                               <Check className="h-3 w-3" />
                               {texts.inStock[language]}

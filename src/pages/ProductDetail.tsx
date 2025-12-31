@@ -13,45 +13,98 @@ import { Button } from '@/components/ui/button';
 import { formatPrice } from '@/lib/utils';
 import NotFound from './NotFound';
 
+// Type for public product view (excludes sensitive data)
+interface PublicProduct {
+  id: string;
+  name_uz: string;
+  name_ru: string;
+  name_en: string;
+  slug: string;
+  sku: string;
+  selling_price: number;
+  in_stock: boolean;
+  images: string[] | null;
+  description_uz: string | null;
+  description_ru: string | null;
+  description_en: string | null;
+  seo_title_uz: string | null;
+  seo_title_ru: string | null;
+  seo_title_en: string | null;
+  seo_description_uz: string | null;
+  seo_description_ru: string | null;
+  seo_description_en: string | null;
+  brand_id: string;
+  category_id: string;
+  brand?: {
+    id: string;
+    name_uz: string;
+    name_ru: string;
+    name_en: string;
+    slug: string;
+    logo_url: string | null;
+  } | null;
+  category?: {
+    id: string;
+    name_uz: string;
+    name_ru: string;
+    name_en: string;
+    slug: string;
+  } | null;
+}
+
 const ProductDetail: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { language, getLocalizedField } = useLanguage();
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
 
-  // Fetch product with brand and category
+  // Fetch product with brand and category (using public view - no sensitive data)
   const { data: product, isLoading, error } = useQuery({
     queryKey: ['product-detail', slug],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('products')
-        .select(`
-          id,
-          name_uz,
-          name_ru,
-          name_en,
-          slug,
-          sku,
-          selling_price,
-          quantity,
-          images,
-          description_uz,
-          description_ru,
-          description_en,
-          seo_title_uz,
-          seo_title_ru,
-          seo_title_en,
-          seo_description_uz,
-          seo_description_ru,
-          seo_description_en,
-          brand:brands(id, name_uz, name_ru, name_en, slug, logo_url),
-          category:categories(id, name_uz, name_ru, name_en, slug)
-        `)
+    queryFn: async (): Promise<PublicProduct | null> => {
+      // First get product from public view
+      const { data: productData, error: productError } = await supabase
+        .from('products_public' as any)
+        .select('*')
         .eq('slug', slug)
-        .eq('is_active', true)
         .maybeSingle();
 
-      if (error) throw error;
-      return data;
+      if (productError) throw productError;
+      if (!productData) return null;
+
+      const typedProduct = productData as unknown as {
+        id: string;
+        name_uz: string;
+        name_ru: string;
+        name_en: string;
+        slug: string;
+        sku: string;
+        selling_price: number;
+        in_stock: boolean;
+        images: string[] | null;
+        description_uz: string | null;
+        description_ru: string | null;
+        description_en: string | null;
+        seo_title_uz: string | null;
+        seo_title_ru: string | null;
+        seo_title_en: string | null;
+        seo_description_uz: string | null;
+        seo_description_ru: string | null;
+        seo_description_en: string | null;
+        brand_id: string;
+        category_id: string;
+      };
+
+      // Fetch brand and category separately
+      const [brandResult, categoryResult] = await Promise.all([
+        supabase.from('brands').select('id, name_uz, name_ru, name_en, slug, logo_url').eq('id', typedProduct.brand_id).maybeSingle(),
+        supabase.from('categories').select('id, name_uz, name_ru, name_en, slug').eq('id', typedProduct.category_id).maybeSingle()
+      ]);
+
+      return {
+        ...typedProduct,
+        brand: brandResult.data,
+        category: categoryResult.data
+      };
     },
     enabled: !!slug,
   });
@@ -82,15 +135,20 @@ const ProductDetail: React.FC = () => {
       ru: 'Категория',
       en: 'Category',
     },
-    quantity: {
-      uz: 'Omborda',
-      ru: 'На складе',
-      en: 'In Stock',
+    availability: {
+      uz: 'Mavjudlik',
+      ru: 'Наличие',
+      en: 'Availability',
     },
-    pieces: {
-      uz: 'dona',
-      ru: 'шт',
-      en: 'pcs',
+    available: {
+      uz: 'Mavjud',
+      ru: 'В наличии',
+      en: 'Available',
+    },
+    notAvailable: {
+      uz: 'Mavjud emas',
+      ru: 'Нет в наличии',
+      en: 'Not Available',
     },
     description: {
       uz: 'Tavsif',
@@ -141,12 +199,12 @@ const ProductDetail: React.FC = () => {
     return <NotFound />;
   }
 
-  const productName = getLocalizedField(product, 'name');
-  const brandName = product.brand ? getLocalizedField(product.brand, 'name') : '';
-  const categoryName = product.category ? getLocalizedField(product.category, 'name') : '';
-  const description = getLocalizedField(product, 'description');
-  const seoTitle = getLocalizedField(product, 'seo_title') || productName;
-  const seoDescription = getLocalizedField(product, 'seo_description') || description;
+  const productName = getLocalizedField(product as any, 'name');
+  const brandName = product.brand ? getLocalizedField(product.brand as any, 'name') : '';
+  const categoryName = product.category ? getLocalizedField(product.category as any, 'name') : '';
+  const description = getLocalizedField(product as any, 'description');
+  const seoTitle = getLocalizedField(product as any, 'seo_title') || productName;
+  const seoDescription = getLocalizedField(product as any, 'seo_description') || description;
 
   const images = product.images && product.images.length > 0 ? product.images : [];
 
@@ -218,7 +276,7 @@ const ProductDetail: React.FC = () => {
 
               {/* Stock Badge */}
               <div className="absolute left-3 top-3">
-                {product.quantity > 0 ? (
+                {product.in_stock ? (
                   <Badge className="bg-emerald-500 hover:bg-emerald-500 text-white gap-1 rounded-full px-4 py-1.5 text-sm font-medium">
                     <Check className="h-4 w-4" />
                     {texts.inStock[language]}
@@ -297,11 +355,6 @@ const ProductDetail: React.FC = () => {
               <p className="font-display text-4xl font-bold text-primary">
                 {formatPrice(product.selling_price, language)}
               </p>
-              {product.quantity > 0 && (
-                <p className="text-sm text-muted-foreground mt-2">
-                  {texts.quantity[language]}: {product.quantity} {texts.pieces[language]}
-                </p>
-              )}
             </div>
 
             {/* Action Buttons */}
@@ -309,7 +362,7 @@ const ProductDetail: React.FC = () => {
               <Button 
                 size="lg" 
                 className="flex-1 gap-2 bg-primary hover:bg-primary/90"
-                disabled={product.quantity === 0}
+                disabled={!product.in_stock}
               >
                 <MessageCircle className="h-5 w-5" />
                 {texts.orderNow[language]}
@@ -348,8 +401,10 @@ const ProductDetail: React.FC = () => {
                   <p className="font-mono font-medium text-foreground">{product.sku}</p>
                 </div>
                 <div className="rounded-lg bg-muted/30 p-4">
-                  <p className="text-xs text-muted-foreground mb-1">{texts.quantity[language]}</p>
-                  <p className="font-medium text-foreground">{product.quantity} {texts.pieces[language]}</p>
+                  <p className="text-xs text-muted-foreground mb-1">{texts.availability[language]}</p>
+                  <p className="font-medium text-foreground">
+                    {product.in_stock ? texts.available[language] : texts.notAvailable[language]}
+                  </p>
                 </div>
               </div>
             </div>
