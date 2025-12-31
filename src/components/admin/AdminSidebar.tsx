@@ -7,7 +7,6 @@ import {
   ArrowDownToLine, 
   ArrowUpFromLine, 
   History,
-  Settings,
   LogOut,
   ChevronLeft
 } from 'lucide-react';
@@ -25,8 +24,8 @@ import {
   SidebarFooter,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { cn } from '@/lib/utils';
 
 const mainMenuItems = [
@@ -130,6 +129,14 @@ export const AdminSidebar: React.FC = () => {
       </SidebarContent>
 
       <SidebarFooter className="border-t border-border p-4">
+        {/* Theme Toggle */}
+        <div className={cn(
+          'mb-2 flex items-center gap-2 rounded-lg px-3 py-2',
+          collapsed ? 'justify-center' : ''
+        )}>
+          <ThemeToggle variant={collapsed ? 'icon' : 'dropdown'} />
+          {!collapsed && <span className="text-sm text-muted-foreground">Mavzu</span>}
+        </div>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
