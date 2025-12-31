@@ -14,6 +14,16 @@ import Products from "./pages/Products";
 import Contact from "./pages/Contact";
 import NotFound from "./pages/NotFound";
 
+// Admin pages
+import { AdminLayout } from "./components/admin/AdminLayout";
+import Dashboard from "./pages/admin/Dashboard";
+import BrandsManagement from "./pages/admin/BrandsManagement";
+import CategoriesManagement from "./pages/admin/CategoriesManagement";
+import ProductsManagement from "./pages/admin/ProductsManagement";
+import StockIn from "./pages/admin/StockIn";
+import StockOut from "./pages/admin/StockOut";
+import InventoryHistory from "./pages/admin/InventoryHistory";
+
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -26,6 +36,7 @@ const App = () => (
             <Sonner />
             <BrowserRouter>
               <Routes>
+                {/* Public Routes */}
                 <Route path="/" element={<Index />} />
                 <Route path="/auth" element={<Auth />} />
                 <Route path="/brands" element={<Brands />} />
@@ -35,7 +46,18 @@ const App = () => (
                 <Route path="/products" element={<Products />} />
                 <Route path="/products/:slug" element={<Products />} />
                 <Route path="/contact" element={<Contact />} />
-                {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+
+                {/* Admin Routes */}
+                <Route path="/admin" element={<AdminLayout />}>
+                  <Route index element={<Dashboard />} />
+                  <Route path="brands" element={<BrandsManagement />} />
+                  <Route path="categories" element={<CategoriesManagement />} />
+                  <Route path="products" element={<ProductsManagement />} />
+                  <Route path="stock-in" element={<StockIn />} />
+                  <Route path="stock-out" element={<StockOut />} />
+                  <Route path="inventory" element={<InventoryHistory />} />
+                </Route>
+
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </BrowserRouter>
