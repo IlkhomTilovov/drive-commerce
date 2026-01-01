@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatPrice } from '@/lib/utils';
 import { InlineEdit } from '@/components/InlineEdit';
 import { AddToCartButton } from '@/components/cart/AddToCartButton';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 
 type PublicProduct = {
   id: string;
@@ -276,10 +277,16 @@ const Products: React.FC = () => {
                       {/* Image */}
                       <div className="relative mb-4 aspect-square overflow-hidden rounded-lg bg-muted">
                         {product.images && product.images.length > 0 ? (
-                          <img
+                          <OptimizedImage
                             src={product.images[0]}
                             alt={getLocalizedField(product as any, 'name')}
-                            className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                            aspectRatio="1/1"
+                            className="transition-transform group-hover:scale-105"
+                            fallback={
+                              <div className="flex h-full items-center justify-center">
+                                <span className="text-4xl">🔧</span>
+                              </div>
+                            }
                           />
                         ) : (
                           <div className="flex h-full items-center justify-center">
@@ -288,7 +295,7 @@ const Products: React.FC = () => {
                         )}
 
                         {/* Stock Badge */}
-                        <div className="absolute right-2 top-2">
+                        <div className="absolute right-2 top-2 z-10">
                           {product.in_stock ? (
                             <Badge className="bg-emerald-500 hover:bg-emerald-500 text-white gap-1">
                               <Check className="h-3 w-3" />

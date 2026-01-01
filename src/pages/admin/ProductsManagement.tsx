@@ -28,6 +28,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { slugify, formatPrice } from '@/lib/utils';
 import ProductModal, { ProductFormData } from '@/components/admin/ProductModal';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 
 const initialFormData: ProductFormData = {
   brand_id: '',
@@ -287,10 +288,16 @@ const ProductsManagement: React.FC = () => {
                       <TableRow key={product.id}>
                         <TableCell>
                           {product.images && product.images.length > 0 ? (
-                            <img
+                            <OptimizedImage
                               src={product.images[0]}
                               alt={product.name_uz}
-                              className="h-12 w-12 rounded-lg object-cover"
+                              containerClassName="h-12 w-12 rounded-lg"
+                              showBlur={false}
+                              fallback={
+                                <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-muted">
+                                  <Package className="h-6 w-6 text-muted-foreground" />
+                                </div>
+                              }
                             />
                           ) : (
                             <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-muted">

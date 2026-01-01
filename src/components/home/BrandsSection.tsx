@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { InlineEdit } from '@/components/InlineEdit';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 
 export const BrandsSection: React.FC = () => {
   const { language, getLocalizedField } = useLanguage();
@@ -90,10 +91,20 @@ export const BrandsSection: React.FC = () => {
                   className="group flex flex-col items-center justify-center rounded-xl border border-border bg-card p-5 sm:p-6 transition-all hover:border-primary/40 hover:shadow-md"
                 >
                   {brand.logo_url ? (
-                    <img
+                    <OptimizedImage
                       src={brand.logo_url}
                       alt={getLocalizedField(brand, 'name')}
-                      className="mb-3 h-10 w-auto max-w-[80px] object-contain transition-transform group-hover:scale-110 sm:h-12"
+                      containerClassName="mb-3 h-10 sm:h-12 w-auto max-w-[80px]"
+                      objectFit="contain"
+                      className="transition-transform group-hover:scale-110"
+                      showBlur={false}
+                      fallback={
+                        <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg bg-muted">
+                          <span className="font-display text-lg font-bold text-muted-foreground">
+                            {getLocalizedField(brand, 'name').charAt(0)}
+                          </span>
+                        </div>
+                      }
                     />
                   ) : (
                     <div className="mb-3 flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg bg-muted">

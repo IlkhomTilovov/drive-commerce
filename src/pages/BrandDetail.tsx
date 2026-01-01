@@ -9,6 +9,7 @@ import { Layout } from '@/components/layout/Layout';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import NotFound from './NotFound';
 
 const BrandDetail: React.FC = () => {
@@ -142,10 +143,12 @@ const BrandDetail: React.FC = () => {
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
             {brand.logo_url ? (
               <div className="h-20 w-20 sm:h-24 sm:w-24 rounded-xl bg-card border border-border p-4 flex items-center justify-center">
-                <img
+                <OptimizedImage
                   src={brand.logo_url}
                   alt={brandName}
-                  className="max-h-full max-w-full object-contain"
+                  objectFit="contain"
+                  priority
+                  showBlur={false}
                 />
               </div>
             ) : (

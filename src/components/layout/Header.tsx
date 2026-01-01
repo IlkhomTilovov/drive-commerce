@@ -14,6 +14,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { CartIcon } from '@/components/cart/CartIcon';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import { cn } from '@/lib/utils';
 
 const languages: { code: Language; label: string; flag: string }[] = [
@@ -64,10 +65,13 @@ export const Header: React.FC = () => {
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2">
           {navbarLogo ? (
-            <img 
+            <OptimizedImage 
               src={navbarLogo} 
               alt={siteName} 
-              className="h-10 w-auto object-contain"
+              containerClassName="h-10 w-auto"
+              objectFit="contain"
+              priority
+              showBlur={false}
             />
           ) : (
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-primary">

@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatPrice } from '@/lib/utils';
 import { InlineEdit } from '@/components/InlineEdit';
 import { AddToCartButton } from '@/components/cart/AddToCartButton';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 
 // Type for public product view (excludes sensitive data)
 interface PublicProduct {
@@ -166,10 +167,16 @@ export const FeaturedProducts: React.FC = () => {
                   <Link to={`/product/${product.slug}`} className="block">
                     <div className="relative aspect-[4/3] overflow-hidden bg-muted/50">
                       {product.images && product.images.length > 0 ? (
-                        <img
+                        <OptimizedImage
                           src={product.images[0]}
                           alt={getLocalizedField(product as any, 'name')}
-                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          aspectRatio="4/3"
+                          className="transition-transform duration-300 group-hover:scale-105"
+                          fallback={
+                            <div className="flex h-full items-center justify-center bg-muted">
+                              <span className="text-4xl opacity-50">🔧</span>
+                            </div>
+                          }
                         />
                       ) : (
                         <div className="flex h-full items-center justify-center bg-muted">
@@ -178,7 +185,7 @@ export const FeaturedProducts: React.FC = () => {
                       )}
                       
                       {/* Stock Badge */}
-                      <div className="absolute right-3 top-3">
+                      <div className="absolute right-3 top-3 z-10">
                         {product.in_stock ? (
                           <Badge className="bg-emerald-500 hover:bg-emerald-500 text-white gap-1 rounded-full px-3 py-1 text-xs font-medium shadow-sm">
                             <Check className="h-3 w-3" />
