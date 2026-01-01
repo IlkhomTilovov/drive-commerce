@@ -321,37 +321,49 @@ export type Database = {
           comment: string | null
           created_at: string
           created_by: string | null
+          document_number: string | null
           id: string
           movement_type: Database["public"]["Enums"]["stock_movement_type"]
           product_id: string
           purchase_price: number | null
           quantity: number
           reason: Database["public"]["Enums"]["stock_out_reason"] | null
+          reason_in: Database["public"]["Enums"]["stock_in_reason"] | null
+          stock_date: string | null
           supplier: string | null
+          total_amount: number | null
         }
         Insert: {
           comment?: string | null
           created_at?: string
           created_by?: string | null
+          document_number?: string | null
           id?: string
           movement_type: Database["public"]["Enums"]["stock_movement_type"]
           product_id: string
           purchase_price?: number | null
           quantity: number
           reason?: Database["public"]["Enums"]["stock_out_reason"] | null
+          reason_in?: Database["public"]["Enums"]["stock_in_reason"] | null
+          stock_date?: string | null
           supplier?: string | null
+          total_amount?: number | null
         }
         Update: {
           comment?: string | null
           created_at?: string
           created_by?: string | null
+          document_number?: string | null
           id?: string
           movement_type?: Database["public"]["Enums"]["stock_movement_type"]
           product_id?: string
           purchase_price?: number | null
           quantity?: number
           reason?: Database["public"]["Enums"]["stock_out_reason"] | null
+          reason_in?: Database["public"]["Enums"]["stock_in_reason"] | null
+          stock_date?: string | null
           supplier?: string | null
+          total_amount?: number | null
         }
         Relationships: [
           {
@@ -471,6 +483,12 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "moderator"
+      stock_in_reason:
+        | "supplier_purchase"
+        | "returned_product"
+        | "warehouse_refill"
+        | "inventory_adjustment"
+        | "other"
       stock_movement_type: "in" | "out"
       stock_out_reason: "sale" | "damaged" | "transfer" | "other"
     }
@@ -601,6 +619,13 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "moderator"],
+      stock_in_reason: [
+        "supplier_purchase",
+        "returned_product",
+        "warehouse_refill",
+        "inventory_adjustment",
+        "other",
+      ],
       stock_movement_type: ["in", "out"],
       stock_out_reason: ["sale", "damaged", "transfer", "other"],
     },
