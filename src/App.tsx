@@ -38,6 +38,8 @@ import OrdersManagement from "./pages/admin/OrdersManagement";
 import OrderDetail from "./pages/admin/OrderDetail";
 import TelegramSettings from "./pages/admin/TelegramSettings";
 import SiteSettings from "./pages/admin/SiteSettings";
+import AdminUsersManagement from "./pages/admin/AdminUsersManagement";
+import CreateAdminPage from "./pages/admin/CreateAdminPage";
 
 const queryClient = new QueryClient();
 
@@ -97,6 +99,8 @@ const App = () => (
                       <Route path="inventory" element={<InventoryHistory />} />
                       <Route path="site-settings" element={<SiteSettings />} />
                       <Route path="telegram" element={<TelegramSettings />} />
+                      <Route path="users" element={<AdminUsersManagement />} />
+                      <Route path="users/create" element={<CreateAdminPage />} />
                     </Route>
 
                     <Route path="*" element={<NotFound />} />
