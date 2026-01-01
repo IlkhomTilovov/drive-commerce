@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useQuery } from '@tanstack/react-query';
-import { Check, X, Phone, MessageCircle, ChevronLeft, ChevronRight, Package } from 'lucide-react';
+import { Check, X, Phone, ChevronLeft, ChevronRight, Package } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { Layout } from '@/components/layout/Layout';
@@ -10,6 +10,7 @@ import { Breadcrumb } from '@/components/Breadcrumb';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { AddToCartButton } from '@/components/cart/AddToCartButton';
 import { formatPrice } from '@/lib/utils';
 import NotFound from './NotFound';
 
@@ -110,71 +111,18 @@ const ProductDetail: React.FC = () => {
   });
 
   const texts = {
-    inStock: {
-      uz: 'Mavjud',
-      ru: 'В наличии',
-      en: 'In Stock',
-    },
-    outOfStock: {
-      uz: 'Tugagan',
-      ru: 'Нет в наличии',
-      en: 'Out of Stock',
-    },
-    sku: {
-      uz: 'Artikul',
-      ru: 'Артикул',
-      en: 'SKU',
-    },
-    brand: {
-      uz: 'Brend',
-      ru: 'Бренд',
-      en: 'Brand',
-    },
-    category: {
-      uz: 'Kategoriya',
-      ru: 'Категория',
-      en: 'Category',
-    },
-    availability: {
-      uz: 'Mavjudlik',
-      ru: 'Наличие',
-      en: 'Availability',
-    },
-    available: {
-      uz: 'Mavjud',
-      ru: 'В наличии',
-      en: 'Available',
-    },
-    notAvailable: {
-      uz: 'Mavjud emas',
-      ru: 'Нет в наличии',
-      en: 'Not Available',
-    },
-    description: {
-      uz: 'Tavsif',
-      ru: 'Описание',
-      en: 'Description',
-    },
-    orderNow: {
-      uz: 'Buyurtma berish',
-      ru: 'Заказать',
-      en: 'Order Now',
-    },
-    callUs: {
-      uz: "Bog'lanish",
-      ru: 'Позвонить',
-      en: 'Call Us',
-    },
-    brands: {
-      uz: 'Brendlar',
-      ru: 'Бренды',
-      en: 'Brands',
-    },
-    price: {
-      uz: 'Narxi',
-      ru: 'Цена',
-      en: 'Price',
-    },
+    inStock: { uz: 'Mavjud', ru: 'В наличии', en: 'In Stock' },
+    outOfStock: { uz: 'Tugagan', ru: 'Нет в наличии', en: 'Out of Stock' },
+    sku: { uz: 'Artikul', ru: 'Артикул', en: 'SKU' },
+    brand: { uz: 'Brend', ru: 'Бренд', en: 'Brand' },
+    category: { uz: 'Kategoriya', ru: 'Категория', en: 'Category' },
+    availability: { uz: 'Mavjudlik', ru: 'Наличие', en: 'Availability' },
+    available: { uz: 'Mavjud', ru: 'В наличии', en: 'Available' },
+    notAvailable: { uz: 'Mavjud emas', ru: 'Нет в наличии', en: 'Not Available' },
+    description: { uz: 'Tavsif', ru: 'Описание', en: 'Description' },
+    callUs: { uz: "Bog'lanish", ru: 'Позвонить', en: 'Call Us' },
+    brands: { uz: 'Brendlar', ru: 'Бренды', en: 'Brands' },
+    price: { uz: 'Narxi', ru: 'Цена', en: 'Price' },
   };
 
   if (isLoading) {
@@ -359,14 +307,12 @@ const ProductDetail: React.FC = () => {
 
             {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row gap-3">
-              <Button 
-                size="lg" 
-                className="flex-1 gap-2 bg-primary hover:bg-primary/90"
-                disabled={!product.in_stock}
-              >
-                <MessageCircle className="h-5 w-5" />
-                {texts.orderNow[language]}
-              </Button>
+              <AddToCartButton
+                product={product}
+                variant="full"
+                size="lg"
+                className="flex-1"
+              />
               <Button size="lg" variant="outline" className="flex-1 gap-2">
                 <Phone className="h-5 w-5" />
                 {texts.callUs[language]}
