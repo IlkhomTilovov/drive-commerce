@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Phone, Mail, MapPin, Facebook, Instagram, Youtube, Send } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { InlineEdit } from '@/components/InlineEdit';
 
 export const Footer: React.FC = () => {
   const { t, language } = useLanguage();
@@ -12,6 +13,29 @@ export const Footer: React.FC = () => {
     { href: '/products', label: t('nav.products') },
     { href: '/contact', label: t('nav.contact') },
   ];
+
+  const defaults = {
+    description: language === 'uz'
+      ? 'Sifatli avtomobil ehtiyot qismlari yetkazib beruvchi. 10 yillik tajriba va minglab mamnun mijozlar.'
+      : language === 'ru'
+      ? 'Поставщик качественных автозапчастей. 10 лет опыта и тысячи довольных клиентов.'
+      : 'Quality auto spare parts supplier. 10 years of experience and thousands of satisfied customers.',
+    phone1: '+998 90 123 45 67',
+    phone2: '+998 91 234 56 78',
+    email: 'info@autoparts.uz',
+    address: language === 'uz'
+      ? 'Toshkent, Oʻzbekiston'
+      : language === 'ru'
+      ? 'Ташкент, Узбекистан'
+      : 'Tashkent, Uzbekistan',
+    workingHours: {
+      title: language === 'uz' ? 'Ish vaqti' : language === 'ru' ? 'Режим работы' : 'Working Hours',
+      weekdays: language === 'uz' ? 'Dushanba - Juma' : language === 'ru' ? 'Пн - Пт' : 'Mon - Fri',
+      saturday: language === 'uz' ? 'Shanba' : language === 'ru' ? 'Сб' : 'Sat',
+      sunday: language === 'uz' ? 'Yakshanba' : language === 'ru' ? 'Вс' : 'Sun',
+      closed: language === 'uz' ? 'Dam olish' : language === 'ru' ? 'Выходной' : 'Closed',
+    }
+  };
 
   return (
     <footer className="border-t border-border bg-card">
@@ -27,13 +51,13 @@ export const Footer: React.FC = () => {
                 Auto<span className="text-primary">Parts</span>
               </span>
             </Link>
-            <p className="text-sm text-muted-foreground">
-              {language === 'uz'
-                ? 'Sifatli avtomobil ehtiyot qismlari yetkazib beruvchi. 10 yillik tajriba va minglab mamnun mijozlar.'
-                : language === 'ru'
-                ? 'Поставщик качественных автозапчастей. 10 лет опыта и тысячи довольных клиентов.'
-                : 'Quality auto spare parts supplier. 10 years of experience and thousands of satisfied customers.'}
-            </p>
+            <InlineEdit 
+              contentKey="footer_description" 
+              fallback={defaults.description}
+              as="p"
+              multiline
+              className="text-sm text-muted-foreground"
+            />
             <div className="flex gap-3">
               <a
                 href="#"
@@ -84,25 +108,39 @@ export const Footer: React.FC = () => {
             <h3 className="mb-4 font-display text-lg font-semibold">{t('footer.contact')}</h3>
             <ul className="space-y-3">
               <li className="flex items-start gap-3">
-                <Phone className="mt-0.5 h-5 w-5 text-primary" />
+                <Phone className="mt-0.5 h-5 w-5 text-primary shrink-0" />
                 <div className="text-sm">
-                  <p className="text-muted-foreground">+998 90 123 45 67</p>
-                  <p className="text-muted-foreground">+998 91 234 56 78</p>
+                  <InlineEdit 
+                    contentKey="footer_phone1" 
+                    fallback={defaults.phone1}
+                    as="p"
+                    className="text-muted-foreground"
+                  />
+                  <InlineEdit 
+                    contentKey="footer_phone2" 
+                    fallback={defaults.phone2}
+                    as="p"
+                    className="text-muted-foreground"
+                  />
                 </div>
               </li>
               <li className="flex items-start gap-3">
-                <Mail className="mt-0.5 h-5 w-5 text-primary" />
-                <p className="text-sm text-muted-foreground">info@autoparts.uz</p>
+                <Mail className="mt-0.5 h-5 w-5 text-primary shrink-0" />
+                <InlineEdit 
+                  contentKey="footer_email" 
+                  fallback={defaults.email}
+                  as="p"
+                  className="text-sm text-muted-foreground"
+                />
               </li>
               <li className="flex items-start gap-3">
-                <MapPin className="mt-0.5 h-5 w-5 text-primary" />
-                <p className="text-sm text-muted-foreground">
-                  {language === 'uz'
-                    ? 'Toshkent, Oʻzbekiston'
-                    : language === 'ru'
-                    ? 'Ташкент, Узбекистан'
-                    : 'Tashkent, Uzbekistan'}
-                </p>
+                <MapPin className="mt-0.5 h-5 w-5 text-primary shrink-0" />
+                <InlineEdit 
+                  contentKey="footer_address" 
+                  fallback={defaults.address}
+                  as="p"
+                  className="text-sm text-muted-foreground"
+                />
               </li>
             </ul>
           </div>
@@ -110,48 +148,28 @@ export const Footer: React.FC = () => {
           {/* Working Hours */}
           <div>
             <h3 className="mb-4 font-display text-lg font-semibold">
-              {language === 'uz'
-                ? 'Ish vaqti'
-                : language === 'ru'
-                ? 'Режим работы'
-                : 'Working Hours'}
+              {defaults.workingHours.title}
             </h3>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li className="flex justify-between">
-                <span>
-                  {language === 'uz'
-                    ? 'Dushanba - Juma'
-                    : language === 'ru'
-                    ? 'Пн - Пт'
-                    : 'Mon - Fri'}
-                </span>
-                <span className="text-foreground">09:00 - 18:00</span>
+                <span>{defaults.workingHours.weekdays}</span>
+                <InlineEdit 
+                  contentKey="footer_hours_weekday" 
+                  fallback="09:00 - 18:00"
+                  className="text-foreground"
+                />
               </li>
               <li className="flex justify-between">
-                <span>
-                  {language === 'uz'
-                    ? 'Shanba'
-                    : language === 'ru'
-                    ? 'Сб'
-                    : 'Sat'}
-                </span>
-                <span className="text-foreground">10:00 - 15:00</span>
+                <span>{defaults.workingHours.saturday}</span>
+                <InlineEdit 
+                  contentKey="footer_hours_saturday" 
+                  fallback="10:00 - 15:00"
+                  className="text-foreground"
+                />
               </li>
               <li className="flex justify-between">
-                <span>
-                  {language === 'uz'
-                    ? 'Yakshanba'
-                    : language === 'ru'
-                    ? 'Вс'
-                    : 'Sun'}
-                </span>
-                <span className="text-destructive">
-                  {language === 'uz'
-                    ? 'Dam olish'
-                    : language === 'ru'
-                    ? 'Выходной'
-                    : 'Closed'}
-                </span>
+                <span>{defaults.workingHours.sunday}</span>
+                <span className="text-destructive">{defaults.workingHours.closed}</span>
               </li>
             </ul>
           </div>

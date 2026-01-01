@@ -3,28 +3,34 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Truck, Shield, Package } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { InlineEdit } from '@/components/InlineEdit';
 import heroImage from '@/assets/hero-auto-parts.png';
 
 export const HeroSection: React.FC = () => {
-  const { t, language } = useLanguage();
+  const { language } = useLanguage();
 
-  const features = [
-    {
-      icon: Truck,
-      title: language === 'uz' ? 'Bepul yetkazish' : language === 'ru' ? 'Бесплатная доставка' : 'Free Delivery',
-      subtitle: language === 'uz' ? "Toshkent bo'ylab" : language === 'ru' ? 'По Ташкенту' : 'Within Tashkent',
-    },
-    {
-      icon: Shield,
-      title: 'Original',
-      subtitle: language === 'uz' ? 'Sifat kafolati' : language === 'ru' ? 'Гарантия качества' : 'Quality Guarantee',
-    },
-    {
-      icon: Package,
-      title: language === 'uz' ? '1000+ ranglar' : language === 'ru' ? '1000+ позиций' : '1000+ Items',
-      subtitle: language === 'uz' ? 'Keng tanlov' : language === 'ru' ? 'Широкий выбор' : 'Wide Selection',
-    },
-  ];
+  const featureDefaults = {
+    feature1_title: language === 'uz' ? 'Bepul yetkazish' : language === 'ru' ? 'Бесплатная доставка' : 'Free Delivery',
+    feature1_subtitle: language === 'uz' ? "Toshkent bo'ylab" : language === 'ru' ? 'По Ташкенту' : 'Within Tashkent',
+    feature2_title: 'Original',
+    feature2_subtitle: language === 'uz' ? 'Sifat kafolati' : language === 'ru' ? 'Гарантия качества' : 'Quality Guarantee',
+    feature3_title: language === 'uz' ? '1000+ ranglar' : language === 'ru' ? '1000+ позиций' : '1000+ Items',
+    feature3_subtitle: language === 'uz' ? 'Keng tanlov' : language === 'ru' ? 'Широкий выбор' : 'Wide Selection',
+  };
+
+  const defaults = {
+    badge: language === 'uz' ? 'Premium sifat' : language === 'ru' ? 'Премиум качество' : 'Premium Quality',
+    title_line1: language === 'uz' ? 'Avto ehtiyot qismlar' : language === 'ru' ? 'Автозапчасти' : 'Auto Parts',
+    title_line2: language === 'uz' ? 'Ishonch, sifat va' : language === 'ru' ? 'Доверие, качество и' : 'Trust, quality and',
+    title_line3: language === 'uz' ? "to'liq tanlov" : language === 'ru' ? 'полный выбор' : 'full selection',
+    subtitle: language === 'uz' 
+      ? "Dvigateldan tortib kuzovgacha — minglab original va sifatli analog zapchastlar. Tez yetkazib berish, qulay narxlar."
+      : language === 'ru'
+      ? "От двигателя до кузова — тысячи оригинальных и качественных аналоговых запчастей. Быстрая доставка, выгодные цены."
+      : "From engine to body — thousands of original and quality analog parts. Fast delivery, great prices.",
+    cta_primary: language === 'uz' ? 'Xarid qilish' : language === 'ru' ? 'Купить' : 'Shop Now',
+    cta_secondary: language === 'uz' ? "Katalogni ko'rish" : language === 'ru' ? 'Смотреть каталог' : 'View Catalog',
+  };
 
   return (
     <section className="relative min-h-[90vh] flex items-center overflow-hidden">
@@ -34,7 +40,7 @@ export const HeroSection: React.FC = () => {
         style={{ backgroundImage: `url(${heroImage})` }}
       />
       
-      {/* Gradient Overlay - Light mode friendly */}
+      {/* Gradient Overlay */}
       <div className="absolute inset-0 bg-gradient-to-r from-background via-background/95 to-background/20" />
       <div className="absolute inset-0 bg-gradient-to-t from-background/80 via-transparent to-background/40" />
       
@@ -48,32 +54,45 @@ export const HeroSection: React.FC = () => {
           {/* Badge */}
           <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-primary/10 border border-primary/20 px-4 py-2 animate-fade-in backdrop-blur-sm">
             <span className="text-primary">✨</span>
-            <span className="text-sm font-medium text-primary">{t('hero.badge')}</span>
+            <InlineEdit 
+              contentKey="hero_badge" 
+              fallback={defaults.badge}
+              className="text-sm font-medium text-primary"
+            />
           </div>
 
           {/* Title */}
           <h1 className="mb-6 font-display text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl animate-slide-up leading-[1.1]">
-            <span className="text-foreground">
-              {language === 'uz' ? 'Avto ehtiyot qismlar' : language === 'ru' ? 'Автозапчасти' : 'Auto Parts'}
-            </span>
-            <br />
-            <span className="text-primary">
-              {language === 'uz' ? 'Ishonch, sifat va' : language === 'ru' ? 'Доверие, качество и' : 'Trust, quality and'}
-            </span>
-            <br />
-            <span className="text-primary">
-              {language === 'uz' ? "to'liq tanlov" : language === 'ru' ? 'полный выбор' : 'full selection'}
-            </span>
+            <InlineEdit 
+              contentKey="hero_title_line1" 
+              fallback={defaults.title_line1}
+              as="span"
+              className="text-foreground block"
+            />
+            <InlineEdit 
+              contentKey="hero_title_line2" 
+              fallback={defaults.title_line2}
+              as="span"
+              className="text-primary block"
+            />
+            <InlineEdit 
+              contentKey="hero_title_line3" 
+              fallback={defaults.title_line3}
+              as="span"
+              className="text-primary block"
+            />
           </h1>
 
           {/* Subtitle */}
-          <p className="mb-8 max-w-lg text-base sm:text-lg text-muted-foreground animate-slide-up" style={{ animationDelay: '0.1s' }}>
-            {language === 'uz' 
-              ? "Dvigateldan tortib kuzovgacha — minglab original va sifatli analog zapchastlar. Tez yetkazib berish, qulay narxlar."
-              : language === 'ru'
-              ? "От двигателя до кузова — тысячи оригинальных и качественных аналоговых запчастей. Быстрая доставка, выгодные цены."
-              : "From engine to body — thousands of original and quality analog parts. Fast delivery, great prices."}
-          </p>
+          <div className="mb-8 max-w-lg animate-slide-up" style={{ animationDelay: '0.1s' }}>
+            <InlineEdit 
+              contentKey="hero_subtitle" 
+              fallback={defaults.subtitle}
+              as="p"
+              multiline
+              className="text-base sm:text-lg text-muted-foreground"
+            />
+          </div>
 
           {/* CTA Buttons */}
           <div className="mb-12 flex flex-wrap items-center gap-4 animate-slide-up" style={{ animationDelay: '0.2s' }}>
@@ -83,7 +102,10 @@ export const HeroSection: React.FC = () => {
               asChild
             >
               <Link to="/products">
-                {language === 'uz' ? 'Xarid qilish' : language === 'ru' ? 'Купить' : 'Shop Now'}
+                <InlineEdit 
+                  contentKey="hero_cta_primary" 
+                  fallback={defaults.cta_primary}
+                />
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
             </Button>
@@ -94,24 +116,78 @@ export const HeroSection: React.FC = () => {
               asChild
             >
               <Link to="/categories">
-                {language === 'uz' ? "Katalogni ko'rish" : language === 'ru' ? 'Смотреть каталог' : 'View Catalog'}
+                <InlineEdit 
+                  contentKey="hero_cta_secondary" 
+                  fallback={defaults.cta_secondary}
+                />
               </Link>
             </Button>
           </div>
 
           {/* Features */}
           <div className="flex flex-wrap items-start gap-6 sm:gap-10 animate-fade-in" style={{ animationDelay: '0.3s' }}>
-            {features.map((feature, index) => (
-              <div key={index} className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 border border-primary/20">
-                  <feature.icon className="h-5 w-5 text-primary" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">{feature.title}</p>
-                  <p className="text-xs text-muted-foreground">{feature.subtitle}</p>
-                </div>
+            {/* Feature 1 */}
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 border border-primary/20">
+                <Truck className="h-5 w-5 text-primary" />
               </div>
-            ))}
+              <div>
+                <InlineEdit 
+                  contentKey="hero_feature1_title" 
+                  fallback={featureDefaults.feature1_title}
+                  as="p"
+                  className="text-sm font-semibold text-foreground"
+                />
+                <InlineEdit 
+                  contentKey="hero_feature1_subtitle" 
+                  fallback={featureDefaults.feature1_subtitle}
+                  as="p"
+                  className="text-xs text-muted-foreground"
+                />
+              </div>
+            </div>
+
+            {/* Feature 2 */}
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 border border-primary/20">
+                <Shield className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <InlineEdit 
+                  contentKey="hero_feature2_title" 
+                  fallback={featureDefaults.feature2_title}
+                  as="p"
+                  className="text-sm font-semibold text-foreground"
+                />
+                <InlineEdit 
+                  contentKey="hero_feature2_subtitle" 
+                  fallback={featureDefaults.feature2_subtitle}
+                  as="p"
+                  className="text-xs text-muted-foreground"
+                />
+              </div>
+            </div>
+
+            {/* Feature 3 */}
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 border border-primary/20">
+                <Package className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <InlineEdit 
+                  contentKey="hero_feature3_title" 
+                  fallback={featureDefaults.feature3_title}
+                  as="p"
+                  className="text-sm font-semibold text-foreground"
+                />
+                <InlineEdit 
+                  contentKey="hero_feature3_subtitle" 
+                  fallback={featureDefaults.feature3_subtitle}
+                  as="p"
+                  className="text-xs text-muted-foreground"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </div>
