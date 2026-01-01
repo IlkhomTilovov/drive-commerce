@@ -37,6 +37,7 @@ import InventoryHistory from "./pages/admin/InventoryHistory";
 import OrdersManagement from "./pages/admin/OrdersManagement";
 import OrderDetail from "./pages/admin/OrderDetail";
 import TelegramSettings from "./pages/admin/TelegramSettings";
+import SiteSettings from "./pages/admin/SiteSettings";
 
 const queryClient = new QueryClient();
 
@@ -94,7 +95,8 @@ const App = () => (
                       <Route path="stock-in" element={<StockIn />} />
                       <Route path="stock-out" element={<StockOut />} />
                       <Route path="inventory" element={<InventoryHistory />} />
-                      <Route path="settings/telegram" element={<TelegramSettings />} />
+                      <Route path="site-settings" element={<SiteSettings />} />
+                      <Route path="telegram" element={<TelegramSettings />} />
                     </Route>
 
                     <Route path="*" element={<NotFound />} />

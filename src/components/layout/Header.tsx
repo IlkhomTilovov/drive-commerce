@@ -13,6 +13,7 @@ import { useLanguage, Language } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { CartIcon } from '@/components/cart/CartIcon';
+import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { cn } from '@/lib/utils';
 
 const languages: { code: Language; label: string; flag: string }[] = [
@@ -26,28 +27,57 @@ export const Header: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { language, setLanguage, t } = useLanguage();
   const { user, isAdmin, signOut } = useAuth();
+  const { navbarLogo, getContent } = useSiteSettings();
   const location = useLocation();
 
+  // Get dynamic content with fallbacks
+  const siteName = getContent('site_name', 'AutoParts');
   const navLinks = [
-    { href: '/', label: t('nav.home') },
-    { href: '/brands', label: t('nav.brands') },
-    { href: '/categories', label: t('nav.categories') },
-    { href: '/products', label: t('nav.products') },
-    { href: '/contact', label: t('nav.contact') },
+    { href: '/', label: getContent('nav_home', t('nav.home')) },
+    { href: '/brands', label: getContent('nav_brands', t('nav.brands')) },
+    { href: '/categories', label: getContent('nav_categories', t('nav.categories')) },
+    { href: '/products', label: getContent('nav_products', t('nav.products')) },
+    { href: '/contact', label: getContent('nav_contact', t('nav.contact')) },
   ];
 
   const currentLanguage = languages.find((l) => l.code === language);
+
+  // Parse site name for styling (split at first capital after lowercase)
+  const renderSiteName = () => {
+    // Check if the name contains "Auto" to highlight "Parts"
+    if (siteName.toLowerCase().includes('auto')) {
+      const parts = siteName.split(/(?=Parts)/i);
+      if (parts.length > 1) {
+        return (
+          <>
+            {parts[0]}<span className="text-primary">{parts[1]}</span>
+          </>
+        );
+      }
+    }
+    return siteName;
+  };
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/50 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
       <div className="container flex h-16 items-center justify-between gap-4">
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-primary">
-            <span className="font-display text-xl font-bold text-primary-foreground">AP</span>
-          </div>
+          {navbarLogo ? (
+            <img 
+              src={navbarLogo} 
+              alt={siteName} 
+              className="h-10 w-auto object-contain"
+            />
+          ) : (
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-primary">
+              <span className="font-display text-xl font-bold text-primary-foreground">
+                {siteName.substring(0, 2).toUpperCase()}
+              </span>
+            </div>
+          )}
           <span className="hidden font-display text-xl font-bold tracking-tight sm:inline-block">
-            Auto<span className="text-primary">Parts</span>
+            {renderSiteName()}
           </span>
         </Link>
 
