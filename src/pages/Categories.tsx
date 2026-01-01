@@ -100,28 +100,40 @@ const Categories: React.FC = () => {
                     <Link
                       key={category.id}
                       to={`/categories/${category.brand?.slug}/${category.slug}`}
-                      className="group relative overflow-hidden rounded-xl border border-border bg-card p-6 transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5"
+                      className="group relative overflow-hidden rounded-xl border border-border bg-card transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5"
                     >
-                      {/* Icon */}
-                      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10">
-                        <span className="text-2xl">🔧</span>
+                      {/* Category Image */}
+                      <div className="aspect-[4/3] overflow-hidden bg-muted/50">
+                        {category.image_url ? (
+                          <img
+                            src={category.image_url}
+                            alt={getLocalizedField(category, 'name')}
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center">
+                            <span className="text-4xl">🔧</span>
+                          </div>
+                        )}
                       </div>
 
                       {/* Info */}
-                      <h3 className="mb-1 font-display text-lg font-semibold transition-colors group-hover:text-primary">
-                        {getLocalizedField(category, 'name')}
-                      </h3>
-                      
-                      {category.brand && (
-                        <p className="mb-3 text-sm text-muted-foreground">
-                          {getLocalizedField(category.brand, 'name')}
-                        </p>
-                      )}
+                      <div className="p-4">
+                        <h3 className="mb-1 font-display text-lg font-semibold transition-colors group-hover:text-primary">
+                          {getLocalizedField(category, 'name')}
+                        </h3>
+                        
+                        {category.brand && (
+                          <p className="mb-3 text-sm text-muted-foreground">
+                            {getLocalizedField(category.brand, 'name')}
+                          </p>
+                        )}
 
-                      {/* Arrow */}
-                      <div className="flex items-center gap-1 text-sm font-medium text-primary">
-                        <span>{defaults.viewMore[language]}</span>
-                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                        {/* Arrow */}
+                        <div className="flex items-center gap-1 text-sm font-medium text-primary">
+                          <span>{defaults.viewMore[language]}</span>
+                          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                        </div>
                       </div>
                     </Link>
                   ))}
