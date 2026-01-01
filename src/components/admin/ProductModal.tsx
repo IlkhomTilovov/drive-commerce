@@ -31,7 +31,7 @@ import { useToast } from '@/hooks/use-toast';
 import { slugify, cn, formatPrice } from '@/lib/utils';
 import { ChevronDown } from 'lucide-react';
 
-interface ProductFormData {
+export interface ProductFormData {
   brand_id: string;
   category_id: string;
   name_uz: string;
@@ -53,6 +53,7 @@ interface ProductFormData {
   seo_description_ru: string;
   seo_description_en: string;
   is_active: boolean;
+  is_indexable: boolean;
 }
 
 interface Brand {
@@ -664,6 +665,22 @@ const ProductModal: React.FC<ProductModalProps> = ({
               </CollapsibleTrigger>
               <CollapsibleContent className="pt-4">
                 <div className="space-y-4">
+                  {/* Google Preview */}
+                  <div className="rounded-lg border bg-card p-4">
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">Google'da ko'rinishi:</p>
+                    <div className="space-y-1">
+                      <p className="text-lg text-blue-600 hover:underline">
+                        {formData.seo_title_uz || formData.name_uz || 'Mahsulot nomi'}
+                      </p>
+                      <p className="text-sm text-green-700">
+                        example.uz › product › {formData.slug || 'product-slug'}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {formData.seo_description_uz || formData.description_uz?.substring(0, 160) || "Mahsulot tavsifi bu yerda ko'rinadi..."}
+                      </p>
+                    </div>
+                  </div>
+
                   <div className="space-y-2">
                     <Label>SEO Slug</Label>
                     <Input
@@ -683,6 +700,7 @@ const ProductModal: React.FC<ProductModalProps> = ({
                         value={formData.seo_title_uz}
                         onChange={(e) => setFormData({ ...formData, seo_title_uz: e.target.value })}
                         maxLength={MAX_TITLE_LENGTH}
+                        placeholder={formData.name_uz || 'Avtomatik: mahsulot nomi'}
                       />
                     </div>
                     <div className="space-y-2">
@@ -694,6 +712,7 @@ const ProductModal: React.FC<ProductModalProps> = ({
                         value={formData.seo_title_ru}
                         onChange={(e) => setFormData({ ...formData, seo_title_ru: e.target.value })}
                         maxLength={MAX_TITLE_LENGTH}
+                        placeholder={formData.name_ru || 'Автоматически: название'}
                       />
                     </div>
                     <div className="space-y-2">
@@ -705,6 +724,7 @@ const ProductModal: React.FC<ProductModalProps> = ({
                         value={formData.seo_title_en}
                         onChange={(e) => setFormData({ ...formData, seo_title_en: e.target.value })}
                         maxLength={MAX_TITLE_LENGTH}
+                        placeholder={formData.name_en || 'Auto: product name'}
                       />
                     </div>
                   </div>
@@ -746,6 +766,20 @@ const ProductModal: React.FC<ProductModalProps> = ({
                         maxLength={MAX_DESCRIPTION_LENGTH}
                       />
                     </div>
+                  </div>
+
+                  {/* Google Indexing Toggle */}
+                  <div className="flex items-center justify-between rounded-lg border p-4">
+                    <div>
+                      <p className="font-medium">Google'da indekslash</p>
+                      <p className="text-xs text-muted-foreground">
+                        {formData.is_indexable ? "Mahsulot Google qidiruv natijalarida ko'rinadi" : "Mahsulot Google'da yashiriladi (noindex)"}
+                      </p>
+                    </div>
+                    <Switch
+                      checked={formData.is_indexable}
+                      onCheckedChange={(checked) => setFormData({ ...formData, is_indexable: checked })}
+                    />
                   </div>
                 </div>
               </CollapsibleContent>
