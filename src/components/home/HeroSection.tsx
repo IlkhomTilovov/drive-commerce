@@ -93,7 +93,7 @@ export const HeroSection: React.FC = () => {
               className="text-foreground hover:text-primary hover:bg-transparent px-6" 
               asChild
             >
-              <Link to="/brands">
+              <Link to="/categories">
                 {language === 'uz' ? "Katalogni ko'rish" : language === 'ru' ? 'Смотреть каталог' : 'View Catalog'}
               </Link>
             </Button>
