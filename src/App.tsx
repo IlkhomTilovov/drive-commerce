@@ -22,6 +22,7 @@ import ProductDetail from "./pages/ProductDetail";
 import Contact from "./pages/Contact";
 import Cart from "./pages/Cart";
 import Checkout from "./pages/Checkout";
+import ThankYou from "./pages/ThankYou";
 import NotFound from "./pages/NotFound";
 
 // Admin pages
@@ -71,6 +72,11 @@ const App = () => (
                     
                     {/* Checkout */}
                     <Route path="/checkout" element={<Checkout />} />
+                    <Route path="/thank-you" element={<ThankYou />} />
+                    
+                    {/* Categories */}
+                    <Route path="/categories" element={<Categories />} />
+                    <Route path="/brand/:brandSlug/category/:categorySlug" element={<CategoryDetail />} />
                     
                     <Route path="/contact" element={<Contact />} />
 
