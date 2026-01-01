@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Upload, Trash2, Save, Image as ImageIcon, Globe, Settings, Layout, FileText } from 'lucide-react';
+import { Upload, Trash2, Save, Image as ImageIcon, Globe, Settings, Layout, FileText, Monitor } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
@@ -45,6 +45,9 @@ const contentKeys = {
     { key: 'social_instagram', label: { uz: 'Instagram URL', ru: 'Instagram URL', en: 'Instagram URL' } },
     { key: 'social_youtube', label: { uz: 'YouTube URL', ru: 'YouTube URL', en: 'YouTube URL' } },
     { key: 'social_telegram', label: { uz: 'Telegram URL', ru: 'Telegram URL', en: 'Telegram URL' } },
+  ],
+  admin: [
+    { key: 'admin_title', label: { uz: 'Admin Panel nomi', ru: 'Название Admin Panel', en: 'Admin Panel Title' } },
   ],
 };
 
@@ -203,7 +206,12 @@ export default function SiteSettings() {
     
     try {
       // Get all content keys that we manage
-      const allKeys = [...contentKeys.navbar, ...contentKeys.footer, ...contentKeys.social].map(k => k.key);
+      const allKeys = [
+        ...contentKeys.navbar, 
+        ...contentKeys.footer, 
+        ...contentKeys.social,
+        ...contentKeys.admin
+      ].map(k => k.key);
       
       for (const key of allKeys) {
         const item = content[key];
@@ -303,7 +311,7 @@ export default function SiteSettings() {
         </Card>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="navbar" className="gap-2">
               <Layout className="h-4 w-4" />
               Navbar
@@ -314,7 +322,11 @@ export default function SiteSettings() {
             </TabsTrigger>
             <TabsTrigger value="social" className="gap-2">
               <Globe className="h-4 w-4" />
-              Ijtimoiy tarmoqlar
+              Ijtimoiy
+            </TabsTrigger>
+            <TabsTrigger value="admin" className="gap-2">
+              <Monitor className="h-4 w-4" />
+              Admin Panel
             </TabsTrigger>
           </TabsList>
 
@@ -546,6 +558,69 @@ export default function SiteSettings() {
                     />
                   </div>
                 ))}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Admin Panel Settings */}
+          <TabsContent value="admin" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Monitor className="h-5 w-5" />
+                  Admin Panel sarlavhasi
+                </CardTitle>
+                <CardDescription>
+                  Brauzer tabida ko'rinadigan Admin Panel nomini sozlang. 
+                  Format: [Admin Panel nomi] | [Sahifa nomi]
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Title Fields per Language */}
+                <div className="space-y-4">
+                  <div className="grid gap-2">
+                    <Label>{contentKeys.admin[0].label[activeLang]}</Label>
+                    <Input
+                      value={getContentValue('admin_title')}
+                      onChange={(e) => handleContentChange('admin_title', e.target.value)}
+                      placeholder={activeLang === 'uz' ? 'AutoParts – Premium' : activeLang === 'ru' ? 'AutoParts – Премиум' : 'AutoParts – Premium'}
+                    />
+                  </div>
+                </div>
+
+                {/* Live Preview */}
+                <div className="rounded-lg border border-border bg-muted/30 p-4">
+                  <Label className="text-muted-foreground text-xs mb-2 block">
+                    Brauzer tabida ko'rinishi (Preview)
+                  </Label>
+                  <div className="flex items-center gap-2 rounded-md bg-background border border-border px-3 py-2">
+                    <div className="h-4 w-4 rounded bg-primary/20 flex items-center justify-center">
+                      <Monitor className="h-2.5 w-2.5 text-primary" />
+                    </div>
+                    <span className="text-sm font-medium truncate">
+                      {getContentValue('admin_title') || 'Admin Panel'} | Dashboard
+                    </span>
+                  </div>
+                </div>
+
+                {/* Example Pages */}
+                <div className="space-y-2">
+                  <Label className="text-muted-foreground text-xs">Boshqa sahifalarda:</Label>
+                  <div className="grid gap-2 text-sm text-muted-foreground">
+                    <div className="flex items-center gap-2">
+                      <span className="text-primary">→</span>
+                      <span>{getContentValue('admin_title') || 'Admin Panel'} | Buyurtmalar</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-primary">→</span>
+                      <span>{getContentValue('admin_title') || 'Admin Panel'} | Mahsulotlar</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-primary">→</span>
+                      <span>{getContentValue('admin_title') || 'Admin Panel'} | Brendlar</span>
+                    </div>
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
