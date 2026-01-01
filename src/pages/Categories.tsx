@@ -7,6 +7,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
+import { InlineEdit } from '@/components/InlineEdit';
 
 const Categories: React.FC = () => {
   const { t, getLocalizedField, language } = useLanguage();
@@ -27,6 +28,22 @@ const Categories: React.FC = () => {
       return data;
     },
   });
+
+  const defaults = {
+    title: { uz: 'Kategoriyalar', ru: 'Категории', en: 'Categories' },
+    subtitle: {
+      uz: 'Avtomobil ehtiyot qismlari kategoriyalari',
+      ru: 'Категории автозапчастей',
+      en: 'Auto spare parts categories',
+    },
+    viewMore: { uz: "Ko'proq", ru: 'Подробнее', en: 'View More' },
+    noResults: { uz: 'Kategoriyalar topilmadi', ru: 'Категории не найдены', en: 'No categories found' },
+    noCategoriesYet: {
+      uz: 'Hozircha kategoriyalar mavjud emas',
+      ru: 'Пока нет категорий',
+      en: 'No categories available yet',
+    },
+  };
 
   const meta = {
     uz: {
@@ -55,10 +72,18 @@ const Categories: React.FC = () => {
         <section className="border-b border-border bg-gradient-dark py-16">
           <div className="container">
             <h1 className="mb-4 font-display text-4xl font-bold md:text-5xl">
-              {t('categories.title')}
+              <InlineEdit
+                contentKey="categories_page_title"
+                fallback={defaults.title[language]}
+                as="span"
+              />
             </h1>
             <p className="max-w-2xl text-lg text-muted-foreground">
-              {t('categories.subtitle')}
+              <InlineEdit
+                contentKey="categories_page_subtitle"
+                fallback={defaults.subtitle[language]}
+                as="span"
+              />
             </p>
           </div>
         </section>
@@ -95,7 +120,7 @@ const Categories: React.FC = () => {
 
                       {/* Arrow */}
                       <div className="flex items-center gap-1 text-sm font-medium text-primary">
-                        <span>{t('viewMore')}</span>
+                        <span>{defaults.viewMore[language]}</span>
                         <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                       </div>
                     </Link>
@@ -108,13 +133,19 @@ const Categories: React.FC = () => {
                 <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-muted">
                   <span className="text-4xl">📂</span>
                 </div>
-                <h3 className="mb-2 font-display text-xl font-semibold">{t('noResults')}</h3>
+                <h3 className="mb-2 font-display text-xl font-semibold">
+                  <InlineEdit
+                    contentKey="categories_page_no_results"
+                    fallback={defaults.noResults[language]}
+                    as="span"
+                  />
+                </h3>
                 <p className="text-muted-foreground">
-                  {language === 'uz'
-                    ? 'Hozircha kategoriyalar mavjud emas'
-                    : language === 'ru'
-                    ? 'Пока нет категорий'
-                    : 'No categories available yet'}
+                  <InlineEdit
+                    contentKey="categories_page_no_categories_yet"
+                    fallback={defaults.noCategoriesYet[language]}
+                    as="span"
+                  />
                 </p>
               </div>
             )}
