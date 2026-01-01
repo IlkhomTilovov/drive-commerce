@@ -7,7 +7,9 @@ import { HelmetProvider } from "react-helmet-async";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
+import { InlineEditProvider } from "@/contexts/InlineEditContext";
 import { ScrollToTop } from "@/components/ScrollToTop";
+import { EditModeToggle } from "@/components/EditModeToggle";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import Brands from "./pages/Brands";
@@ -37,45 +39,48 @@ const App = () => (
       <ThemeProvider>
         <LanguageProvider>
         <AuthProvider>
-          <TooltipProvider>
-            <Toaster />
-            <Sonner />
-            <BrowserRouter>
-              <ScrollToTop />
-              <Routes>
-                {/* Public Routes */}
-                <Route path="/" element={<Index />} />
-                <Route path="/auth" element={<Auth />} />
-                
-                {/* Brands */}
-                <Route path="/brands" element={<Brands />} />
-                <Route path="/brand/:slug" element={<BrandDetail />} />
-                
-                {/* Categories */}
-                <Route path="/categories" element={<Categories />} />
-                <Route path="/brand/:brandSlug/category/:categorySlug" element={<CategoryDetail />} />
-                
-                {/* Products */}
-                <Route path="/products" element={<Products />} />
-                <Route path="/product/:slug" element={<ProductDetail />} />
-                
-                <Route path="/contact" element={<Contact />} />
+          <InlineEditProvider>
+            <TooltipProvider>
+              <Toaster />
+              <Sonner />
+              <BrowserRouter>
+                <ScrollToTop />
+                <EditModeToggle />
+                <Routes>
+                  {/* Public Routes */}
+                  <Route path="/" element={<Index />} />
+                  <Route path="/auth" element={<Auth />} />
+                  
+                  {/* Brands */}
+                  <Route path="/brands" element={<Brands />} />
+                  <Route path="/brand/:slug" element={<BrandDetail />} />
+                  
+                  {/* Categories */}
+                  <Route path="/categories" element={<Categories />} />
+                  <Route path="/brand/:brandSlug/category/:categorySlug" element={<CategoryDetail />} />
+                  
+                  {/* Products */}
+                  <Route path="/products" element={<Products />} />
+                  <Route path="/product/:slug" element={<ProductDetail />} />
+                  
+                  <Route path="/contact" element={<Contact />} />
 
-                {/* Admin Routes */}
-                <Route path="/admin" element={<AdminLayout />}>
-                  <Route index element={<Dashboard />} />
-                  <Route path="brands" element={<BrandsManagement />} />
-                  <Route path="categories" element={<CategoriesManagement />} />
-                  <Route path="products" element={<ProductsManagement />} />
-                  <Route path="stock-in" element={<StockIn />} />
-                  <Route path="stock-out" element={<StockOut />} />
-                  <Route path="inventory" element={<InventoryHistory />} />
-                </Route>
+                  {/* Admin Routes */}
+                  <Route path="/admin" element={<AdminLayout />}>
+                    <Route index element={<Dashboard />} />
+                    <Route path="brands" element={<BrandsManagement />} />
+                    <Route path="categories" element={<CategoriesManagement />} />
+                    <Route path="products" element={<ProductsManagement />} />
+                    <Route path="stock-in" element={<StockIn />} />
+                    <Route path="stock-out" element={<StockOut />} />
+                    <Route path="inventory" element={<InventoryHistory />} />
+                  </Route>
 
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-            </BrowserRouter>
-          </TooltipProvider>
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </BrowserRouter>
+            </TooltipProvider>
+          </InlineEditProvider>
         </AuthProvider>
       </LanguageProvider>
       </ThemeProvider>
