@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Check, X, ShoppingCart, Search } from 'lucide-react';
+import { Check, X, Search } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -19,6 +18,42 @@ import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatPrice } from '@/lib/utils';
 import { InlineEdit } from '@/components/InlineEdit';
+import { AddToCartButton } from '@/components/cart/AddToCartButton';
+
+type PublicProduct = {
+  id: string;
+  name_uz: string;
+  name_ru: string;
+  name_en: string;
+  description_uz: string;
+  description_ru: string;
+  description_en: string;
+  images: string[];
+  slug: string;
+  sku: string;
+  seo_title_uz: string;
+  seo_title_ru: string;
+  seo_title_en: string;
+  seo_description_uz: string;
+  seo_description_ru: string;
+  seo_description_en: string;
+  brand_id: string;
+  category_id: string;
+  selling_price: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  in_stock: boolean;
+};
+
+type BrandLite = { id: string; name_uz: string; name_ru: string; name_en: string; slug: string };
+
+type CategoryLite = { id: string; name_uz: string; name_ru: string; name_en: string; slug: string };
+
+type ProductVM = PublicProduct & {
+  brand?: BrandLite | null;
+  category?: CategoryLite | null;
+};
 
 const Products: React.FC = () => {
   const { t, getLocalizedField, language } = useLanguage();
@@ -35,7 +70,7 @@ const Products: React.FC = () => {
         .eq('is_active', true)
         .order('name_en');
       if (error) throw error;
-      return data;
+      return data as BrandLite[];
     },
   });
 
@@ -47,63 +82,71 @@ const Products: React.FC = () => {
         .select('id, name_uz, name_ru, name_en, slug, brand_id')
         .eq('is_active', true)
         .order('name_en');
-      
+
       if (selectedBrand && selectedBrand !== 'all') {
         query = query.eq('brand_id', selectedBrand);
       }
-      
+
       const { data, error } = await query;
       if (error) throw error;
-      return data;
+      return data as Array<CategoryLite & { brand_id: string }>;
     },
   });
 
   const { data: products, isLoading } = useQuery({
-    queryKey: ['products', search, selectedBrand, selectedCategory],
-    queryFn: async () => {
-      let query = supabase
-        .from('products')
-        .select(`
-          id,
-          name_uz,
-          name_ru,
-          name_en,
-          slug,
-          sku,
-          selling_price,
-          quantity,
-          images,
-          brand_id,
-          category_id,
-          brand:brands(name_uz, name_ru, name_en, slug),
-          category:categories(name_uz, name_ru, name_en, slug)
-        `)
-        .eq('is_active', true)
-        .order('created_at', { ascending: false });
-
-      if (selectedBrand && selectedBrand !== 'all') {
-        query = query.eq('brand_id', selectedBrand);
-      }
-
-      if (selectedCategory && selectedCategory !== 'all') {
-        query = query.eq('category_id', selectedCategory);
-      }
-
-      const { data, error } = await query;
+    queryKey: ['products-public', search, selectedBrand, selectedCategory],
+    queryFn: async (): Promise<ProductVM[]> => {
+      const { data: productsData, error } = await supabase.rpc('get_public_products');
       if (error) throw error;
 
-      // Filter by search term
-      if (search) {
-        const searchLower = search.toLowerCase();
-        return data.filter((p) =>
-          p.name_en.toLowerCase().includes(searchLower) ||
-          p.name_ru.toLowerCase().includes(searchLower) ||
-          p.name_uz.toLowerCase().includes(searchLower) ||
-          p.sku.toLowerCase().includes(searchLower)
+      let list = (productsData as unknown as PublicProduct[]) || [];
+
+      // Filters
+      if (selectedBrand !== 'all') {
+        list = list.filter((p) => p.brand_id === selectedBrand);
+      }
+      if (selectedCategory !== 'all') {
+        list = list.filter((p) => p.category_id === selectedCategory);
+      }
+
+      // Search
+      if (search.trim()) {
+        const q = search.trim().toLowerCase();
+        list = list.filter((p) =>
+          p.name_en.toLowerCase().includes(q) ||
+          p.name_ru.toLowerCase().includes(q) ||
+          p.name_uz.toLowerCase().includes(q) ||
+          p.sku.toLowerCase().includes(q)
         );
       }
 
-      return data;
+      // Attach brands/categories for UI
+      const brandIds = [...new Set(list.map((p) => p.brand_id))];
+      const categoryIds = [...new Set(list.map((p) => p.category_id))];
+
+      const [brandsResult, categoriesResult] = await Promise.all([
+        brandIds.length
+          ? supabase
+              .from('brands')
+              .select('id, name_uz, name_ru, name_en, slug')
+              .in('id', brandIds)
+          : Promise.resolve({ data: [] as any, error: null }),
+        categoryIds.length
+          ? supabase
+              .from('categories')
+              .select('id, name_uz, name_ru, name_en, slug')
+              .in('id', categoryIds)
+          : Promise.resolve({ data: [] as any, error: null }),
+      ]);
+
+      const brandsMap = new Map<string, BrandLite>((brandsResult.data || []).map((b: BrandLite) => [b.id, b]));
+      const categoriesMap = new Map<string, CategoryLite>((categoriesResult.data || []).map((c: CategoryLite) => [c.id, c]));
+
+      return list.map((p) => ({
+        ...p,
+        brand: brandsMap.get(p.brand_id) || null,
+        category: categoriesMap.get(p.category_id) || null,
+      }));
     },
   });
 
@@ -146,6 +189,7 @@ const Products: React.FC = () => {
       <Helmet>
         <title>{meta[language].title}</title>
         <meta name="description" content={meta[language].description} />
+        <link rel="canonical" href={`${window.location.origin}/products`} />
       </Helmet>
 
       <Layout>
@@ -153,18 +197,10 @@ const Products: React.FC = () => {
         <section className="border-b border-border bg-gradient-dark py-16">
           <div className="container">
             <h1 className="mb-4 font-display text-4xl font-bold md:text-5xl">
-              <InlineEdit
-                contentKey="products_page_title"
-                fallback={defaults.title[language]}
-                as="span"
-              />
+              <InlineEdit contentKey="products_page_title" fallback={defaults.title[language]} as="span" />
             </h1>
             <p className="max-w-2xl text-lg text-muted-foreground">
-              <InlineEdit
-                contentKey="products_page_subtitle"
-                fallback={defaults.subtitle[language]}
-                as="span"
-              />
+              <InlineEdit contentKey="products_page_subtitle" fallback={defaults.subtitle[language]} as="span" />
             </p>
           </div>
         </section>
@@ -194,7 +230,7 @@ const Products: React.FC = () => {
                   <SelectItem value="all">{defaults.all[language]}</SelectItem>
                   {brands?.map((brand) => (
                     <SelectItem key={brand.id} value={brand.id}>
-                      {getLocalizedField(brand, 'name')}
+                      {getLocalizedField(brand as any, 'name')}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -207,9 +243,9 @@ const Products: React.FC = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{defaults.all[language]}</SelectItem>
-                  {categories?.map((category) => (
+                  {categories?.map((category: any) => (
                     <SelectItem key={category.id} value={category.id}>
-                      {getLocalizedField(category, 'name')}
+                      {getLocalizedField(category as any, 'name')}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -234,7 +270,7 @@ const Products: React.FC = () => {
                 : products?.map((product) => (
                     <Link
                       key={product.id}
-                      to={`/products/${product.slug}`}
+                      to={`/product/${product.slug}`}
                       className="group rounded-xl border border-border bg-card p-4 transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5"
                     >
                       {/* Image */}
@@ -242,7 +278,7 @@ const Products: React.FC = () => {
                         {product.images && product.images.length > 0 ? (
                           <img
                             src={product.images[0]}
-                            alt={getLocalizedField(product, 'name')}
+                            alt={getLocalizedField(product as any, 'name')}
                             className="h-full w-full object-cover transition-transform group-hover:scale-105"
                           />
                         ) : (
@@ -250,11 +286,11 @@ const Products: React.FC = () => {
                             <span className="text-4xl">🔧</span>
                           </div>
                         )}
-                        
+
                         {/* Stock Badge */}
                         <div className="absolute right-2 top-2">
-                          {product.quantity > 0 ? (
-                            <Badge variant="default" className="bg-success gap-1">
+                          {product.in_stock ? (
+                            <Badge className="bg-emerald-500 hover:bg-emerald-500 text-white gap-1">
                               <Check className="h-3 w-3" />
                               {defaults.inStock[language]}
                             </Badge>
@@ -270,17 +306,13 @@ const Products: React.FC = () => {
                       {/* Info */}
                       <div className="space-y-2">
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                          {product.brand && (
-                            <span>{getLocalizedField(product.brand, 'name')}</span>
-                          )}
+                          {product.brand && <span>{getLocalizedField(product.brand as any, 'name')}</span>}
                           {product.brand && product.category && <span>•</span>}
-                          {product.category && (
-                            <span>{getLocalizedField(product.category, 'name')}</span>
-                          )}
+                          {product.category && <span>{getLocalizedField(product.category as any, 'name')}</span>}
                         </div>
 
                         <h3 className="font-medium leading-tight transition-colors group-hover:text-primary">
-                          {getLocalizedField(product, 'name')}
+                          {getLocalizedField(product as any, 'name')}
                         </h3>
 
                         <p className="text-xs text-muted-foreground">
@@ -291,9 +323,7 @@ const Products: React.FC = () => {
                           <span className="font-display text-lg font-bold text-primary">
                             {formatPrice(product.selling_price, language)}
                           </span>
-                          <Button size="sm" variant="secondary" className="gap-1">
-                            <ShoppingCart className="h-4 w-4" />
-                          </Button>
+                          <AddToCartButton product={product as any} variant="icon" />
                         </div>
                       </div>
                     </Link>
@@ -307,11 +337,7 @@ const Products: React.FC = () => {
                   <span className="text-4xl">📦</span>
                 </div>
                 <h3 className="mb-2 font-display text-xl font-semibold">
-                  <InlineEdit
-                    contentKey="products_page_no_results"
-                    fallback={defaults.noResults[language]}
-                    as="span"
-                  />
+                  <InlineEdit contentKey="products_page_no_results" fallback={defaults.noResults[language]} as="span" />
                 </h3>
                 <p className="text-muted-foreground">
                   <InlineEdit
