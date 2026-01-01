@@ -11,7 +11,8 @@ import {
   ChevronLeft,
   ShoppingCart,
   Settings,
-  Globe
+  Globe,
+  Users
 } from 'lucide-react';
 import { NavLink as RouterNavLink, useNavigate } from 'react-router-dom';
 import {
@@ -44,6 +45,10 @@ const settingsMenuItems = [
   { title: 'Telegram', url: '/admin/telegram', icon: Settings },
 ];
 
+const superAdminMenuItems = [
+  { title: 'Foydalanuvchilar', url: '/admin/users', icon: Users },
+];
+
 const warehouseMenuItems = [
   { title: 'Kirim (Stock IN)', url: '/admin/stock-in', icon: ArrowDownToLine },
   { title: 'Chiqim (Stock OUT)', url: '/admin/stock-out', icon: ArrowUpFromLine },
@@ -52,7 +57,7 @@ const warehouseMenuItems = [
 
 export const AdminSidebar: React.FC = () => {
   const { state } = useSidebar();
-  const { signOut } = useAuth();
+  const { signOut, isSuperAdmin } = useAuth();
   const navigate = useNavigate();
   const collapsed = state === 'collapsed';
 
@@ -164,6 +169,37 @@ export const AdminSidebar: React.FC = () => {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {/* SuperAdmin menyusi - faqat superadmin uchun */}
+        {isSuperAdmin && (
+          <SidebarGroup>
+            <SidebarGroupLabel>SuperAdmin</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {superAdminMenuItems.map((item) => (
+                  <SidebarMenuItem key={item.url}>
+                    <SidebarMenuButton asChild>
+                      <RouterNavLink
+                        to={item.url}
+                        className={({ isActive }) =>
+                          cn(
+                            'flex items-center gap-3 rounded-lg px-3 py-2 transition-colors',
+                            isActive
+                              ? 'bg-amber-500/10 text-amber-500'
+                              : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                          )
+                        }
+                      >
+                        <item.icon className="h-4 w-4" />
+                        {!collapsed && <span>{item.title}</span>}
+                      </RouterNavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
       <SidebarFooter className="border-t border-border p-4">
