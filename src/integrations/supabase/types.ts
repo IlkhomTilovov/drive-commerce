@@ -534,7 +534,7 @@ export type Database = {
       has_admin_role: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
-      app_role: "admin" | "moderator"
+      app_role: "admin" | "moderator" | "super_admin"
       stock_in_reason:
         | "supplier_purchase"
         | "returned_product"
@@ -670,7 +670,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "moderator"],
+      app_role: ["admin", "moderator", "super_admin"],
       stock_in_reason: [
         "supplier_purchase",
         "returned_product",
