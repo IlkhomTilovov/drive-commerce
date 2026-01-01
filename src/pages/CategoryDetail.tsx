@@ -67,19 +67,20 @@ const CategoryDetail: React.FC = () => {
     enabled: !!categorySlug && !!brand?.id,
   });
 
-  // Fetch products for this brand + category (using public view - no sensitive data)
+  // Fetch products for this brand + category (using secure function - no sensitive data)
   const { data: products, isLoading: productsLoading } = useQuery({
     queryKey: ['category-products', brand?.id, category?.id],
     queryFn: async (): Promise<PublicProduct[]> => {
-      const { data, error } = await supabase
-        .from('products_public' as any)
-        .select('*')
-        .eq('brand_id', brand!.id)
-        .eq('category_id', category!.id)
-        .order('created_at', { ascending: false });
+      const { data, error } = await supabase.rpc('get_public_products');
 
       if (error) throw error;
-      return (data || []) as unknown as PublicProduct[];
+      
+      // Filter by brand and category
+      const filtered = (data || []).filter((p: any) => 
+        p.brand_id === brand!.id && p.category_id === category!.id
+      );
+      
+      return filtered as PublicProduct[];
     },
     enabled: !!brand?.id && !!category?.id,
   });

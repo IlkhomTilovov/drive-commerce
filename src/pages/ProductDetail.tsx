@@ -61,17 +61,17 @@ const ProductDetail: React.FC = () => {
   const { data: product, isLoading, error } = useQuery({
     queryKey: ['product-detail', slug],
     queryFn: async (): Promise<PublicProduct | null> => {
-      // First get product from public view
-      const { data: productData, error: productError } = await supabase
-        .from('products_public' as any)
-        .select('*')
-        .eq('slug', slug)
-        .maybeSingle();
+      // Get products from secure function (no sensitive data exposed)
+      const { data: allProducts, error: productError } = await supabase
+        .rpc('get_public_products');
 
       if (productError) throw productError;
+      
+      // Find product by slug
+      const productData = allProducts?.find((p: any) => p.slug === slug);
       if (!productData) return null;
 
-      const typedProduct = productData as unknown as {
+      const typedProduct = productData as {
         id: string;
         name_uz: string;
         name_ru: string;

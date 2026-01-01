@@ -44,17 +44,18 @@ export const FeaturedProducts: React.FC = () => {
   const { data: products, isLoading } = useQuery({
     queryKey: ['products-featured'],
     queryFn: async (): Promise<PublicProduct[]> => {
-      // Fetch products from public view (no sensitive data)
-      const { data: productsData, error } = await supabase
-        .from('products_public' as any)
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(8);
+      // Fetch products from secure function (no sensitive data exposed)
+      const { data: productsData, error } = await supabase.rpc('get_public_products');
 
       if (error) throw error;
       if (!productsData || productsData.length === 0) return [];
 
-      const typedProducts = productsData as unknown as Array<{
+      // Get latest 8 products (sorted by created_at desc)
+      const sortedProducts = [...productsData]
+        .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+        .slice(0, 8);
+
+      const typedProducts = sortedProducts as Array<{
         id: string;
         name_uz: string;
         name_ru: string;
