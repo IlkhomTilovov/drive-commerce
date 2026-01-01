@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatPrice } from '@/lib/utils';
+import { InlineEdit } from '@/components/InlineEdit';
 
 // Type for public product view (excludes sensitive data)
 interface PublicProduct {
@@ -89,42 +90,18 @@ export const FeaturedProducts: React.FC = () => {
     },
   });
 
-  const texts = {
-    title: {
-      uz: 'Mahsulotlar',
-      ru: 'Товары',
-      en: 'Products',
-    },
+  const defaults = {
+    title: { uz: 'Mahsulotlar', ru: 'Товары', en: 'Products' },
     subtitle: {
       uz: "Eng so'nggi va eng ko'p sotilgan mahsulotlar",
       ru: 'Последние и самые продаваемые товары',
       en: 'Latest and best-selling products',
     },
-    viewAll: {
-      uz: 'Barcha mahsulotlar',
-      ru: 'Все товары',
-      en: 'All Products',
-    },
-    inStock: {
-      uz: 'Mavjud',
-      ru: 'В наличии',
-      en: 'In Stock',
-    },
-    outOfStock: {
-      uz: 'Tugagan',
-      ru: 'Нет в наличии',
-      en: 'Out of Stock',
-    },
-    sku: {
-      uz: 'Artikul',
-      ru: 'Артикул',
-      en: 'SKU',
-    },
-    noResults: {
-      uz: 'Mahsulotlar topilmadi',
-      ru: 'Товары не найдены',
-      en: 'No products found',
-    },
+    viewAll: { uz: 'Barcha mahsulotlar', ru: 'Все товары', en: 'All Products' },
+    inStock: { uz: 'Mavjud', ru: 'В наличии', en: 'In Stock' },
+    outOfStock: { uz: 'Tugagan', ru: 'Нет в наличии', en: 'Out of Stock' },
+    sku: { uz: 'Artikul', ru: 'Артикул', en: 'SKU' },
+    noResults: { uz: 'Mahsulotlar topilmadi', ru: 'Товары не найдены', en: 'No products found' },
   };
 
   return (
@@ -134,10 +111,18 @@ export const FeaturedProducts: React.FC = () => {
         <div className="mb-10 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h2 className="mb-2 font-display text-2xl font-bold text-foreground sm:text-3xl">
-              {texts.title[language]}
+              <InlineEdit
+                contentKey="products_section_title"
+                fallback={defaults.title[language]}
+                as="span"
+              />
             </h2>
             <p className="text-muted-foreground text-sm sm:text-base">
-              {texts.subtitle[language]}
+              <InlineEdit
+                contentKey="products_section_subtitle"
+                fallback={defaults.subtitle[language]}
+                as="span"
+              />
             </p>
           </div>
           <Button 
@@ -146,7 +131,11 @@ export const FeaturedProducts: React.FC = () => {
             asChild
           >
             <Link to="/products">
-              {texts.viewAll[language]}
+              <InlineEdit
+                contentKey="products_section_view_all"
+                fallback={defaults.viewAll[language]}
+                as="span"
+              />
               <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>
@@ -192,12 +181,12 @@ export const FeaturedProducts: React.FC = () => {
                         {product.in_stock ? (
                           <Badge className="bg-emerald-500 hover:bg-emerald-500 text-white gap-1 rounded-full px-3 py-1 text-xs font-medium shadow-sm">
                             <Check className="h-3 w-3" />
-                            {texts.inStock[language]}
+                            {defaults.inStock[language]}
                           </Badge>
                         ) : (
                           <Badge variant="destructive" className="gap-1 rounded-full px-3 py-1 text-xs font-medium">
                             <X className="h-3 w-3" />
-                            {texts.outOfStock[language]}
+                            {defaults.outOfStock[language]}
                           </Badge>
                         )}
                       </div>
@@ -226,7 +215,7 @@ export const FeaturedProducts: React.FC = () => {
 
                     {/* SKU */}
                     <p className="text-xs text-muted-foreground mb-3">
-                      {texts.sku[language]}: {product.sku}
+                      {defaults.sku[language]}: {product.sku}
                     </p>
 
                     {/* Price & Cart */}
@@ -253,7 +242,13 @@ export const FeaturedProducts: React.FC = () => {
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
               <span className="text-2xl">📦</span>
             </div>
-            <p className="text-muted-foreground">{texts.noResults[language]}</p>
+            <p className="text-muted-foreground">
+              <InlineEdit
+                contentKey="products_section_no_results"
+                fallback={defaults.noResults[language]}
+                as="span"
+              />
+            </p>
           </div>
         )}
       </div>

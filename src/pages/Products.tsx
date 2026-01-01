@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Check, X, ShoppingCart, Filter, Search } from 'lucide-react';
+import { Check, X, ShoppingCart, Search } from 'lucide-react';
 import { Layout } from '@/components/layout/Layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatPrice } from '@/lib/utils';
+import { InlineEdit } from '@/components/InlineEdit';
 
 const Products: React.FC = () => {
   const { t, getLocalizedField, language } = useLanguage();
@@ -106,6 +107,25 @@ const Products: React.FC = () => {
     },
   });
 
+  const defaults = {
+    title: { uz: 'Mahsulotlar', ru: 'Продукты', en: 'Products' },
+    subtitle: {
+      uz: 'Avtomobil ehtiyot qismlari katalogi',
+      ru: 'Каталог автозапчастей',
+      en: 'Auto spare parts catalog',
+    },
+    inStock: { uz: 'Mavjud', ru: 'В наличии', en: 'In Stock' },
+    outOfStock: { uz: 'Tugagan', ru: 'Нет в наличии', en: 'Out of Stock' },
+    sku: { uz: 'Artikul', ru: 'Артикул', en: 'SKU' },
+    all: { uz: 'Hammasi', ru: 'Все', en: 'All' },
+    noResults: { uz: 'Natijalar topilmadi', ru: 'Результаты не найдены', en: 'No results found' },
+    noProductsFound: {
+      uz: 'Mahsulotlar topilmadi',
+      ru: 'Продукты не найдены',
+      en: 'No products found',
+    },
+  };
+
   const meta = {
     uz: {
       title: 'Mahsulotlar - AutoParts',
@@ -133,10 +153,18 @@ const Products: React.FC = () => {
         <section className="border-b border-border bg-gradient-dark py-16">
           <div className="container">
             <h1 className="mb-4 font-display text-4xl font-bold md:text-5xl">
-              {t('products.title')}
+              <InlineEdit
+                contentKey="products_page_title"
+                fallback={defaults.title[language]}
+                as="span"
+              />
             </h1>
             <p className="max-w-2xl text-lg text-muted-foreground">
-              {t('products.subtitle')}
+              <InlineEdit
+                contentKey="products_page_subtitle"
+                fallback={defaults.subtitle[language]}
+                as="span"
+              />
             </p>
           </div>
         </section>
@@ -163,7 +191,7 @@ const Products: React.FC = () => {
                   <SelectValue placeholder={t('nav.brands')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">{t('all')}</SelectItem>
+                  <SelectItem value="all">{defaults.all[language]}</SelectItem>
                   {brands?.map((brand) => (
                     <SelectItem key={brand.id} value={brand.id}>
                       {getLocalizedField(brand, 'name')}
@@ -178,7 +206,7 @@ const Products: React.FC = () => {
                   <SelectValue placeholder={t('nav.categories')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">{t('all')}</SelectItem>
+                  <SelectItem value="all">{defaults.all[language]}</SelectItem>
                   {categories?.map((category) => (
                     <SelectItem key={category.id} value={category.id}>
                       {getLocalizedField(category, 'name')}
@@ -228,12 +256,12 @@ const Products: React.FC = () => {
                           {product.quantity > 0 ? (
                             <Badge variant="default" className="bg-success gap-1">
                               <Check className="h-3 w-3" />
-                              {t('products.inStock')}
+                              {defaults.inStock[language]}
                             </Badge>
                           ) : (
                             <Badge variant="destructive" className="gap-1">
                               <X className="h-3 w-3" />
-                              {t('products.outOfStock')}
+                              {defaults.outOfStock[language]}
                             </Badge>
                           )}
                         </div>
@@ -256,7 +284,7 @@ const Products: React.FC = () => {
                         </h3>
 
                         <p className="text-xs text-muted-foreground">
-                          {t('products.sku')}: {product.sku}
+                          {defaults.sku[language]}: {product.sku}
                         </p>
 
                         <div className="flex items-center justify-between pt-2">
@@ -278,13 +306,19 @@ const Products: React.FC = () => {
                 <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-muted">
                   <span className="text-4xl">📦</span>
                 </div>
-                <h3 className="mb-2 font-display text-xl font-semibold">{t('noResults')}</h3>
+                <h3 className="mb-2 font-display text-xl font-semibold">
+                  <InlineEdit
+                    contentKey="products_page_no_results"
+                    fallback={defaults.noResults[language]}
+                    as="span"
+                  />
+                </h3>
                 <p className="text-muted-foreground">
-                  {language === 'uz'
-                    ? 'Mahsulotlar topilmadi'
-                    : language === 'ru'
-                    ? 'Продукты не найдены'
-                    : 'No products found'}
+                  <InlineEdit
+                    contentKey="products_page_no_products_found"
+                    fallback={defaults.noProductsFound[language]}
+                    as="span"
+                  />
                 </p>
               </div>
             )}

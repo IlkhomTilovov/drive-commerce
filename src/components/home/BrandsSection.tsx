@@ -6,6 +6,7 @@ import { useLanguage } from '@/contexts/LanguageContext';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
+import { InlineEdit } from '@/components/InlineEdit';
 
 export const BrandsSection: React.FC = () => {
   const { language, getLocalizedField } = useLanguage();
@@ -25,27 +26,15 @@ export const BrandsSection: React.FC = () => {
     },
   });
 
-  const texts = {
-    title: {
-      uz: 'Mashhur brendlar',
-      ru: 'Популярные бренды',
-      en: 'Popular Brands',
-    },
+  const defaults = {
+    title: { uz: 'Mashhur brendlar', ru: 'Популярные бренды', en: 'Popular Brands' },
     subtitle: {
       uz: 'Dunyoning eng yirik avtomobil brendlaridan sifatli qismlar',
       ru: 'Качественные запчасти от крупнейших мировых автомобильных брендов',
-      en: 'Quality parts from the world\'s largest automotive brands',
+      en: "Quality parts from the world's largest automotive brands",
     },
-    viewAll: {
-      uz: 'Barcha brendlar',
-      ru: 'Все бренды',
-      en: 'All Brands',
-    },
-    noResults: {
-      uz: 'Brendlar topilmadi',
-      ru: 'Бренды не найдены',
-      en: 'No brands found',
-    },
+    viewAll: { uz: 'Barcha brendlar', ru: 'Все бренды', en: 'All Brands' },
+    noResults: { uz: 'Brendlar topilmadi', ru: 'Бренды не найдены', en: 'No brands found' },
   };
 
   return (
@@ -55,10 +44,18 @@ export const BrandsSection: React.FC = () => {
         <div className="mb-10 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h2 className="mb-2 font-display text-2xl font-bold text-foreground sm:text-3xl">
-              {texts.title[language]}
+              <InlineEdit
+                contentKey="brands_section_title"
+                fallback={defaults.title[language]}
+                as="span"
+              />
             </h2>
             <p className="text-muted-foreground text-sm sm:text-base">
-              {texts.subtitle[language]}
+              <InlineEdit
+                contentKey="brands_section_subtitle"
+                fallback={defaults.subtitle[language]}
+                as="span"
+              />
             </p>
           </div>
           <Button 
@@ -67,7 +64,11 @@ export const BrandsSection: React.FC = () => {
             asChild
           >
             <Link to="/brands">
-              {texts.viewAll[language]}
+              <InlineEdit
+                contentKey="brands_section_view_all"
+                fallback={defaults.viewAll[language]}
+                as="span"
+              />
               <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>
@@ -114,7 +115,13 @@ export const BrandsSection: React.FC = () => {
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
               <span className="text-2xl">🚗</span>
             </div>
-            <p className="text-muted-foreground">{texts.noResults[language]}</p>
+            <p className="text-muted-foreground">
+              <InlineEdit
+                contentKey="brands_section_no_results"
+                fallback={defaults.noResults[language]}
+                as="span"
+              />
+            </p>
           </div>
         )}
       </div>

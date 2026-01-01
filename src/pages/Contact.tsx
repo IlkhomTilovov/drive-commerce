@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { InlineEdit } from '@/components/InlineEdit';
 import { z } from 'zod';
 
 const contactSchema = z.object({
@@ -23,46 +24,23 @@ const Contact: React.FC = () => {
   const [form, setForm] = useState({ name: '', phone: '', message: '' });
   const [errors, setErrors] = useState<{ name?: string; phone?: string; message?: string }>({});
 
-  const texts = {
-    uz: {
-      title: 'Biz bilan bogʻlaning',
-      subtitle: 'Savollaringiz bormi? Biz bilan bogʻlaning va tez orada javob oling.',
-      name: 'Ismingiz',
-      phone: 'Telefon raqamingiz',
-      message: 'Xabaringiz',
-      send: 'Yuborish',
-      success: 'Xabaringiz yuborildi!',
-      error: 'Xatolik yuz berdi',
-      contactInfo: 'Aloqa maʼlumotlari',
-      address: 'Toshkent, Oʻzbekiston',
+  const defaults = {
+    title: { uz: 'Biz bilan bogʻlaning', ru: 'Свяжитесь с нами', en: 'Contact Us' },
+    subtitle: {
+      uz: 'Savollaringiz bormi? Biz bilan bogʻlaning va tez orada javob oling.',
+      ru: 'Есть вопросы? Свяжитесь с нами и получите ответ в ближайшее время.',
+      en: 'Have questions? Contact us and get a response soon.',
     },
-    ru: {
-      title: 'Свяжитесь с нами',
-      subtitle: 'Есть вопросы? Свяжитесь с нами и получите ответ в ближайшее время.',
-      name: 'Ваше имя',
-      phone: 'Номер телефона',
-      message: 'Сообщение',
-      send: 'Отправить',
-      success: 'Сообщение отправлено!',
-      error: 'Произошла ошибка',
-      contactInfo: 'Контактная информация',
-      address: 'Ташкент, Узбекистан',
-    },
-    en: {
-      title: 'Contact Us',
-      subtitle: 'Have questions? Contact us and get a response soon.',
-      name: 'Your Name',
-      phone: 'Phone Number',
-      message: 'Message',
-      send: 'Send Message',
-      success: 'Message sent successfully!',
-      error: 'An error occurred',
-      contactInfo: 'Contact Information',
-      address: 'Tashkent, Uzbekistan',
-    },
+    name: { uz: 'Ismingiz', ru: 'Ваше имя', en: 'Your Name' },
+    phone: { uz: 'Telefon raqamingiz', ru: 'Номер телефона', en: 'Phone Number' },
+    message: { uz: 'Xabaringiz', ru: 'Сообщение', en: 'Message' },
+    send: { uz: 'Yuborish', ru: 'Отправить', en: 'Send Message' },
+    success: { uz: 'Xabaringiz yuborildi!', ru: 'Сообщение отправлено!', en: 'Message sent successfully!' },
+    contactInfo: { uz: 'Aloqa maʼlumotlari', ru: 'Контактная информация', en: 'Contact Information' },
+    address: { uz: 'Toshkent, Oʻzbekiston', ru: 'Ташкент, Узбекистан', en: 'Tashkent, Uzbekistan' },
+    phoneLabel: { uz: 'Telefon', ru: 'Телефон', en: 'Phone' },
+    addressLabel: { uz: 'Manzil', ru: 'Адрес', en: 'Address' },
   };
-
-  const t = texts[language];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,7 +63,7 @@ const Contact: React.FC = () => {
     await new Promise((resolve) => setTimeout(resolve, 1000));
 
     toast({
-      title: t.success,
+      title: defaults.success[language],
     });
 
     setForm({ name: '', phone: '', message: '' });
@@ -95,16 +73,28 @@ const Contact: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>{t.title} | AutoParts</title>
-        <meta name="description" content={t.subtitle} />
+        <title>{defaults.title[language]} | AutoParts</title>
+        <meta name="description" content={defaults.subtitle[language]} />
       </Helmet>
 
       <Layout>
         {/* Hero */}
         <section className="border-b border-border bg-gradient-dark py-16">
           <div className="container">
-            <h1 className="mb-4 font-display text-4xl font-bold md:text-5xl">{t.title}</h1>
-            <p className="max-w-2xl text-lg text-muted-foreground">{t.subtitle}</p>
+            <h1 className="mb-4 font-display text-4xl font-bold md:text-5xl">
+              <InlineEdit
+                contentKey="contact_title"
+                fallback={defaults.title[language]}
+                as="span"
+              />
+            </h1>
+            <p className="max-w-2xl text-lg text-muted-foreground">
+              <InlineEdit
+                contentKey="contact_subtitle"
+                fallback={defaults.subtitle[language]}
+                as="span"
+              />
+            </p>
           </div>
         </section>
 
@@ -116,18 +106,18 @@ const Contact: React.FC = () => {
               <div className="rounded-xl border border-border bg-card p-8">
                 <form onSubmit={handleSubmit} className="space-y-6">
                   <div className="space-y-2">
-                    <Label htmlFor="name">{t.name}</Label>
+                    <Label htmlFor="name">{defaults.name[language]}</Label>
                     <Input
                       id="name"
                       value={form.name}
                       onChange={(e) => setForm({ ...form, name: e.target.value })}
-                      placeholder={t.name}
+                      placeholder={defaults.name[language]}
                     />
                     {errors.name && <p className="text-sm text-destructive">{errors.name}</p>}
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="phone">{t.phone}</Label>
+                    <Label htmlFor="phone">{defaults.phone[language]}</Label>
                     <Input
                       id="phone"
                       type="tel"
@@ -139,12 +129,12 @@ const Contact: React.FC = () => {
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="message">{t.message}</Label>
+                    <Label htmlFor="message">{defaults.message[language]}</Label>
                     <Textarea
                       id="message"
                       value={form.message}
                       onChange={(e) => setForm({ ...form, message: e.target.value })}
-                      placeholder={t.message}
+                      placeholder={defaults.message[language]}
                       rows={5}
                     />
                     {errors.message && <p className="text-sm text-destructive">{errors.message}</p>}
@@ -155,7 +145,11 @@ const Contact: React.FC = () => {
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <>
-                        {t.send}
+                        <InlineEdit
+                          contentKey="contact_send_button"
+                          fallback={defaults.send[language]}
+                          as="span"
+                        />
                         <Send className="h-4 w-4" />
                       </>
                     )}
@@ -165,7 +159,13 @@ const Contact: React.FC = () => {
 
               {/* Contact Info */}
               <div className="space-y-8">
-                <h2 className="font-display text-2xl font-bold">{t.contactInfo}</h2>
+                <h2 className="font-display text-2xl font-bold">
+                  <InlineEdit
+                    contentKey="contact_info_title"
+                    fallback={defaults.contactInfo[language]}
+                    as="span"
+                  />
+                </h2>
 
                 <div className="space-y-6">
                   <div className="flex items-start gap-4">
@@ -174,10 +174,26 @@ const Contact: React.FC = () => {
                     </div>
                     <div>
                       <h3 className="mb-1 font-medium">
-                        {language === 'uz' ? 'Telefon' : language === 'ru' ? 'Телефон' : 'Phone'}
+                        <InlineEdit
+                          contentKey="contact_phone_label"
+                          fallback={defaults.phoneLabel[language]}
+                          as="span"
+                        />
                       </h3>
-                      <p className="text-muted-foreground">+998 90 123 45 67</p>
-                      <p className="text-muted-foreground">+998 91 234 56 78</p>
+                      <p className="text-muted-foreground">
+                        <InlineEdit
+                          contentKey="contact_phone_1"
+                          fallback="+998 90 123 45 67"
+                          as="span"
+                        />
+                      </p>
+                      <p className="text-muted-foreground">
+                        <InlineEdit
+                          contentKey="contact_phone_2"
+                          fallback="+998 91 234 56 78"
+                          as="span"
+                        />
+                      </p>
                     </div>
                   </div>
 
@@ -187,8 +203,20 @@ const Contact: React.FC = () => {
                     </div>
                     <div>
                       <h3 className="mb-1 font-medium">Email</h3>
-                      <p className="text-muted-foreground">info@autoparts.uz</p>
-                      <p className="text-muted-foreground">sales@autoparts.uz</p>
+                      <p className="text-muted-foreground">
+                        <InlineEdit
+                          contentKey="contact_email_1"
+                          fallback="info@autoparts.uz"
+                          as="span"
+                        />
+                      </p>
+                      <p className="text-muted-foreground">
+                        <InlineEdit
+                          contentKey="contact_email_2"
+                          fallback="sales@autoparts.uz"
+                          as="span"
+                        />
+                      </p>
                     </div>
                   </div>
 
@@ -198,9 +226,19 @@ const Contact: React.FC = () => {
                     </div>
                     <div>
                       <h3 className="mb-1 font-medium">
-                        {language === 'uz' ? 'Manzil' : language === 'ru' ? 'Адрес' : 'Address'}
+                        <InlineEdit
+                          contentKey="contact_address_label"
+                          fallback={defaults.addressLabel[language]}
+                          as="span"
+                        />
                       </h3>
-                      <p className="text-muted-foreground">{t.address}</p>
+                      <p className="text-muted-foreground">
+                        <InlineEdit
+                          contentKey="contact_address"
+                          fallback={defaults.address[language]}
+                          as="span"
+                        />
+                      </p>
                     </div>
                   </div>
                 </div>
