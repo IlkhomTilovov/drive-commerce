@@ -11,6 +11,7 @@ interface SiteContent {
 interface SiteSettings {
   navbarLogo: string | null;
   footerLogo: string | null;
+  favicon: string | null;
   content: Record<string, SiteContent>;
   getContent: (key: string, fallback?: string) => string;
   isLoading: boolean;
@@ -20,6 +21,7 @@ export function useSiteSettings(): SiteSettings {
   const { language } = useLanguage();
   const [navbarLogo, setNavbarLogo] = useState<string | null>(null);
   const [footerLogo, setFooterLogo] = useState<string | null>(null);
+  const [favicon, setFavicon] = useState<string | null>(null);
   const [content, setContent] = useState<Record<string, SiteContent>>({});
   const [isLoading, setIsLoading] = useState(true);
 
@@ -57,6 +59,15 @@ export function useSiteSettings(): SiteSettings {
           const { data: { publicUrl } } = supabase.storage.from('site-logos').getPublicUrl(footerData[0].name);
           setFooterLogo(publicUrl);
         }
+
+        // Fetch favicon
+        const { data: faviconData } = await supabase.storage.from('site-logos').list('', {
+          search: 'favicon',
+        });
+        if (faviconData && faviconData.length > 0) {
+          const { data: { publicUrl } } = supabase.storage.from('site-logos').getPublicUrl(faviconData[0].name);
+          setFavicon(publicUrl);
+        }
       } catch (error) {
         console.error('Error fetching site settings:', error);
       } finally {
@@ -66,6 +77,19 @@ export function useSiteSettings(): SiteSettings {
 
     fetchAll();
   }, []);
+
+  // Dynamically set favicon when it changes
+  useEffect(() => {
+    if (favicon) {
+      let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement;
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'icon';
+        document.head.appendChild(link);
+      }
+      link.href = favicon;
+    }
+  }, [favicon]);
 
   const getContent = useCallback((key: string, fallback: string = ''): string => {
     const item = content[key];
@@ -85,6 +109,7 @@ export function useSiteSettings(): SiteSettings {
   return {
     navbarLogo,
     footerLogo,
+    favicon,
     content,
     getContent,
     isLoading,

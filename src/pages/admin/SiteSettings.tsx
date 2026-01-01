@@ -57,10 +57,13 @@ export default function SiteSettings() {
   const [saving, setSaving] = useState(false);
   const [navbarLogo, setNavbarLogo] = useState<string | null>(null);
   const [footerLogo, setFooterLogo] = useState<string | null>(null);
+  const [favicon, setFavicon] = useState<string | null>(null);
   const [uploadingNavbar, setUploadingNavbar] = useState(false);
   const [uploadingFooter, setUploadingFooter] = useState(false);
+  const [uploadingFavicon, setUploadingFavicon] = useState(false);
   const navbarInputRef = useRef<HTMLInputElement>(null);
   const footerInputRef = useRef<HTMLInputElement>(null);
+  const faviconInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     fetchContent();
@@ -104,60 +107,73 @@ export default function SiteSettings() {
         const { data: { publicUrl } } = supabase.storage.from('site-logos').getPublicUrl(footerData[0].name);
         setFooterLogo(publicUrl + '?t=' + Date.now());
       }
+
+      // Check for favicon
+      const { data: faviconData } = await supabase.storage.from('site-logos').list('', {
+        search: 'favicon',
+      });
+      if (faviconData && faviconData.length > 0) {
+        const { data: { publicUrl } } = supabase.storage.from('site-logos').getPublicUrl(faviconData[0].name);
+        setFavicon(publicUrl + '?t=' + Date.now());
+      }
     } catch (error) {
       console.error('Error fetching logos:', error);
     }
   };
 
-  const handleLogoUpload = async (file: File, type: 'navbar' | 'footer') => {
+  const handleLogoUpload = async (file: File, type: 'navbar' | 'footer' | 'favicon') => {
     if (!file) return;
 
-    const setUploading = type === 'navbar' ? setUploadingNavbar : setUploadingFooter;
-    const setLogo = type === 'navbar' ? setNavbarLogo : setFooterLogo;
+    const setUploading = type === 'navbar' ? setUploadingNavbar : type === 'footer' ? setUploadingFooter : setUploadingFavicon;
+    const setLogo = type === 'navbar' ? setNavbarLogo : type === 'footer' ? setFooterLogo : setFavicon;
+    const fileName = type === 'favicon' ? 'favicon' : `${type}-logo`;
     
     setUploading(true);
     
     try {
       const ext = file.name.split('.').pop();
-      const fileName = `${type}-logo.${ext}`;
+      const fullFileName = `${fileName}.${ext}`;
 
-      // Delete existing logo first
-      await supabase.storage.from('site-logos').remove([`${type}-logo.png`, `${type}-logo.jpg`, `${type}-logo.svg`, `${type}-logo.webp`]);
+      // Delete existing files first
+      await supabase.storage.from('site-logos').remove([`${fileName}.png`, `${fileName}.jpg`, `${fileName}.svg`, `${fileName}.webp`, `${fileName}.ico`]);
 
-      // Upload new logo
+      // Upload new file
       const { error: uploadError } = await supabase.storage
         .from('site-logos')
-        .upload(fileName, file, { upsert: true });
+        .upload(fullFileName, file, { upsert: true });
 
       if (uploadError) throw uploadError;
 
       // Get public URL
-      const { data: { publicUrl } } = supabase.storage.from('site-logos').getPublicUrl(fileName);
+      const { data: { publicUrl } } = supabase.storage.from('site-logos').getPublicUrl(fullFileName);
       setLogo(publicUrl + '?t=' + Date.now());
       
-      toast.success(`${type === 'navbar' ? 'Navbar' : 'Footer'} logo yuklandi`);
+      const typeLabels = { navbar: 'Navbar logo', footer: 'Footer logo', favicon: 'Favicon' };
+      toast.success(`${typeLabels[type]} yuklandi`);
     } catch (error) {
-      console.error('Error uploading logo:', error);
-      toast.error('Logo yuklashda xatolik');
+      console.error('Error uploading:', error);
+      toast.error('Yuklashda xatolik');
     } finally {
       setUploading(false);
     }
   };
 
-  const handleLogoDelete = async (type: 'navbar' | 'footer') => {
-    const setLogo = type === 'navbar' ? setNavbarLogo : setFooterLogo;
+  const handleLogoDelete = async (type: 'navbar' | 'footer' | 'favicon') => {
+    const setLogo = type === 'navbar' ? setNavbarLogo : type === 'footer' ? setFooterLogo : setFavicon;
+    const fileName = type === 'favicon' ? 'favicon' : `${type}-logo`;
     
     try {
       await supabase.storage.from('site-logos').remove([
-        `${type}-logo.png`,
-        `${type}-logo.jpg`,
-        `${type}-logo.svg`,
-        `${type}-logo.webp`
+        `${fileName}.png`,
+        `${fileName}.jpg`,
+        `${fileName}.svg`,
+        `${fileName}.webp`,
+        `${fileName}.ico`
       ]);
       setLogo(null);
-      toast.success('Logo o\'chirildi');
+      toast.success("O'chirildi");
     } catch (error) {
-      console.error('Error deleting logo:', error);
+      console.error('Error deleting:', error);
       toast.error('Xatolik yuz berdi');
     }
   };
@@ -344,6 +360,57 @@ export default function SiteSettings() {
                         variant="destructive"
                         size="sm"
                         onClick={() => handleLogoDelete('navbar')}
+                        className="gap-2"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        O'chirish
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Favicon */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ImageIcon className="h-5 w-5" />
+                  Favicon
+                </CardTitle>
+                <CardDescription>Brauzer tabida ko'rinadigan kichik rasm. ICO, PNG yoki SVG formatida</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center gap-6">
+                  <div className="w-16 h-16 border-2 border-dashed rounded-lg flex items-center justify-center bg-muted/50 overflow-hidden">
+                    {favicon ? (
+                      <img src={favicon} alt="Favicon" className="max-w-full max-h-full object-contain" />
+                    ) : (
+                      <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <input
+                      ref={faviconInputRef}
+                      type="file"
+                      accept=".png,.svg,.ico,.webp"
+                      className="hidden"
+                      onChange={(e) => e.target.files?.[0] && handleLogoUpload(e.target.files[0], 'favicon')}
+                    />
+                    <Button
+                      variant="outline"
+                      onClick={() => faviconInputRef.current?.click()}
+                      disabled={uploadingFavicon}
+                      className="gap-2"
+                    >
+                      <Upload className="h-4 w-4" />
+                      {uploadingFavicon ? 'Yuklanmoqda...' : 'Favicon yuklash'}
+                    </Button>
+                    {favicon && (
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => handleLogoDelete('favicon')}
                         className="gap-2"
                       >
                         <Trash2 className="h-4 w-4" />
