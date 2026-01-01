@@ -2,17 +2,32 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Phone, Mail, MapPin, Facebook, Instagram, Youtube, Send } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext';
+import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { InlineEdit } from '@/components/InlineEdit';
 
 export const Footer: React.FC = () => {
   const { t, language } = useLanguage();
+  const { navbarLogo, footerLogo, getContent } = useSiteSettings();
 
+  // Use footer logo, fallback to navbar logo
+  const logoUrl = footerLogo || navbarLogo;
+  const siteName = getContent('site_name', 'AutoParts');
+
+  // Get dynamic quick links labels with fallbacks
   const quickLinks = [
-    { href: '/brands', label: t('nav.brands') },
-    { href: '/categories', label: t('nav.categories') },
-    { href: '/products', label: t('nav.products') },
-    { href: '/contact', label: t('nav.contact') },
+    { href: '/brands', label: getContent('nav_brands', t('nav.brands')) },
+    { href: '/categories', label: getContent('nav_categories', t('nav.categories')) },
+    { href: '/products', label: getContent('nav_products', t('nav.products')) },
+    { href: '/contact', label: getContent('nav_contact', t('nav.contact')) },
   ];
+
+  // Get social links
+  const socialLinks = {
+    facebook: getContent('social_facebook', '#'),
+    instagram: getContent('social_instagram', '#'),
+    youtube: getContent('social_youtube', '#'),
+    telegram: getContent('social_telegram', '#'),
+  };
 
   const defaults = {
     description: language === 'uz'
@@ -34,7 +49,23 @@ export const Footer: React.FC = () => {
       saturday: language === 'uz' ? 'Shanba' : language === 'ru' ? 'Сб' : 'Sat',
       sunday: language === 'uz' ? 'Yakshanba' : language === 'ru' ? 'Вс' : 'Sun',
       closed: language === 'uz' ? 'Dam olish' : language === 'ru' ? 'Выходной' : 'Closed',
+    },
+    copyright: getContent('footer_copyright', `© 2025 ${siteName}. ${t('footer.rights')}.`),
+  };
+
+  // Parse site name for styling
+  const renderSiteName = () => {
+    if (siteName.toLowerCase().includes('auto')) {
+      const parts = siteName.split(/(?=Parts)/i);
+      if (parts.length > 1) {
+        return (
+          <>
+            {parts[0]}<span className="text-primary">{parts[1]}</span>
+          </>
+        );
+      }
     }
+    return siteName;
   };
 
   return (
@@ -44,11 +75,21 @@ export const Footer: React.FC = () => {
           {/* Brand */}
           <div className="space-y-4">
             <Link to="/" className="flex items-center gap-2">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-primary">
-                <span className="font-display text-xl font-bold text-primary-foreground">AP</span>
-              </div>
+              {logoUrl ? (
+                <img 
+                  src={logoUrl} 
+                  alt={siteName} 
+                  className="h-10 w-auto object-contain"
+                />
+              ) : (
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-primary">
+                  <span className="font-display text-xl font-bold text-primary-foreground">
+                    {siteName.substring(0, 2).toUpperCase()}
+                  </span>
+                </div>
+              )}
               <span className="font-display text-xl font-bold tracking-tight">
-                Auto<span className="text-primary">Parts</span>
+                {renderSiteName()}
               </span>
             </Link>
             <InlineEdit 
@@ -60,25 +101,33 @@ export const Footer: React.FC = () => {
             />
             <div className="flex gap-3">
               <a
-                href="#"
+                href={socialLinks.facebook}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary text-muted-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
               >
                 <Facebook className="h-5 w-5" />
               </a>
               <a
-                href="#"
+                href={socialLinks.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary text-muted-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
               >
                 <Instagram className="h-5 w-5" />
               </a>
               <a
-                href="#"
+                href={socialLinks.youtube}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary text-muted-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
               >
                 <Youtube className="h-5 w-5" />
               </a>
               <a
-                href="#"
+                href={socialLinks.telegram}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary text-muted-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
               >
                 <Send className="h-5 w-5" />
@@ -180,7 +229,7 @@ export const Footer: React.FC = () => {
       <div className="border-t border-border bg-background/50">
         <div className="container flex flex-col items-center justify-between gap-4 py-6 sm:flex-row">
           <p className="text-sm text-muted-foreground">
-            © 2025 AutoParts. {t('footer.rights')}.
+            {defaults.copyright}
           </p>
           <div className="flex gap-4">
             <Link to="/privacy" className="text-sm text-muted-foreground hover:text-primary">

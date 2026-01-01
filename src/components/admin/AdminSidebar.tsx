@@ -10,7 +10,8 @@ import {
   LogOut,
   ChevronLeft,
   ShoppingCart,
-  Settings
+  Settings,
+  Globe
 } from 'lucide-react';
 import { NavLink as RouterNavLink, useNavigate } from 'react-router-dom';
 import {
@@ -39,7 +40,8 @@ const mainMenuItems = [
 ];
 
 const settingsMenuItems = [
-  { title: 'Telegram', url: '/admin/settings/telegram', icon: Settings },
+  { title: 'Sayt sozlamalari', url: '/admin/site-settings', icon: Globe },
+  { title: 'Telegram', url: '/admin/telegram', icon: Settings },
 ];
 
 const warehouseMenuItems = [
