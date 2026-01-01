@@ -21,6 +21,7 @@ import Products from "./pages/Products";
 import ProductDetail from "./pages/ProductDetail";
 import Contact from "./pages/Contact";
 import Cart from "./pages/Cart";
+import Checkout from "./pages/Checkout";
 import NotFound from "./pages/NotFound";
 
 // Admin pages
@@ -58,16 +59,18 @@ const App = () => (
                     <Route path="/brands" element={<Brands />} />
                     <Route path="/brand/:slug" element={<BrandDetail />} />
                     
-                    {/* Categories */}
-                    <Route path="/categories" element={<Categories />} />
-                    <Route path="/brand/:brandSlug/category/:categorySlug" element={<CategoryDetail />} />
-                    
                     {/* Products */}
                     <Route path="/products" element={<Products />} />
+                    {/* Canonical product detail route */}
                     <Route path="/product/:slug" element={<ProductDetail />} />
+                    {/* Backward-compatible route (old links) */}
+                    <Route path="/products/:slug" element={<ProductDetail />} />
                     
                     {/* Cart */}
                     <Route path="/cart" element={<Cart />} />
+                    
+                    {/* Checkout */}
+                    <Route path="/checkout" element={<Checkout />} />
                     
                     <Route path="/contact" element={<Contact />} />
 
