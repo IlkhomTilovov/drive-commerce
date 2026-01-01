@@ -12,6 +12,7 @@ import {
 import { useLanguage, Language } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { ThemeToggle } from '@/components/ThemeToggle';
+import { CartIcon } from '@/components/cart/CartIcon';
 import { cn } from '@/lib/utils';
 
 const languages: { code: Language; label: string; flag: string }[] = [
@@ -93,6 +94,9 @@ export const Header: React.FC = () => {
               </Button>
             )}
           </div>
+
+          {/* Cart Icon */}
+          <CartIcon />
 
           {/* Theme Toggle */}
           <ThemeToggle variant="dropdown" />

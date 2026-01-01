@@ -8,6 +8,7 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { InlineEditProvider } from "@/contexts/InlineEditContext";
+import { CartProvider } from "@/contexts/CartContext";
 import { ScrollToTop } from "@/components/ScrollToTop";
 import { EditModeToggle } from "@/components/EditModeToggle";
 import Index from "./pages/Index";
@@ -19,6 +20,7 @@ import CategoryDetail from "./pages/CategoryDetail";
 import Products from "./pages/Products";
 import ProductDetail from "./pages/ProductDetail";
 import Contact from "./pages/Contact";
+import Cart from "./pages/Cart";
 import NotFound from "./pages/NotFound";
 
 // Admin pages
@@ -39,48 +41,53 @@ const App = () => (
       <ThemeProvider>
         <LanguageProvider>
         <AuthProvider>
-          <InlineEditProvider>
-            <TooltipProvider>
-              <Toaster />
-              <Sonner />
-              <BrowserRouter>
-                <ScrollToTop />
-                <EditModeToggle />
-                <Routes>
-                  {/* Public Routes */}
-                  <Route path="/" element={<Index />} />
-                  <Route path="/auth" element={<Auth />} />
-                  
-                  {/* Brands */}
-                  <Route path="/brands" element={<Brands />} />
-                  <Route path="/brand/:slug" element={<BrandDetail />} />
-                  
-                  {/* Categories */}
-                  <Route path="/categories" element={<Categories />} />
-                  <Route path="/brand/:brandSlug/category/:categorySlug" element={<CategoryDetail />} />
-                  
-                  {/* Products */}
-                  <Route path="/products" element={<Products />} />
-                  <Route path="/product/:slug" element={<ProductDetail />} />
-                  
-                  <Route path="/contact" element={<Contact />} />
+          <CartProvider>
+            <InlineEditProvider>
+              <TooltipProvider>
+                <Toaster />
+                <Sonner />
+                <BrowserRouter>
+                  <ScrollToTop />
+                  <EditModeToggle />
+                  <Routes>
+                    {/* Public Routes */}
+                    <Route path="/" element={<Index />} />
+                    <Route path="/auth" element={<Auth />} />
+                    
+                    {/* Brands */}
+                    <Route path="/brands" element={<Brands />} />
+                    <Route path="/brand/:slug" element={<BrandDetail />} />
+                    
+                    {/* Categories */}
+                    <Route path="/categories" element={<Categories />} />
+                    <Route path="/brand/:brandSlug/category/:categorySlug" element={<CategoryDetail />} />
+                    
+                    {/* Products */}
+                    <Route path="/products" element={<Products />} />
+                    <Route path="/product/:slug" element={<ProductDetail />} />
+                    
+                    {/* Cart */}
+                    <Route path="/cart" element={<Cart />} />
+                    
+                    <Route path="/contact" element={<Contact />} />
 
-                  {/* Admin Routes */}
-                  <Route path="/admin" element={<AdminLayout />}>
-                    <Route index element={<Dashboard />} />
-                    <Route path="brands" element={<BrandsManagement />} />
-                    <Route path="categories" element={<CategoriesManagement />} />
-                    <Route path="products" element={<ProductsManagement />} />
-                    <Route path="stock-in" element={<StockIn />} />
-                    <Route path="stock-out" element={<StockOut />} />
-                    <Route path="inventory" element={<InventoryHistory />} />
-                  </Route>
+                    {/* Admin Routes */}
+                    <Route path="/admin" element={<AdminLayout />}>
+                      <Route index element={<Dashboard />} />
+                      <Route path="brands" element={<BrandsManagement />} />
+                      <Route path="categories" element={<CategoriesManagement />} />
+                      <Route path="products" element={<ProductsManagement />} />
+                      <Route path="stock-in" element={<StockIn />} />
+                      <Route path="stock-out" element={<StockOut />} />
+                      <Route path="inventory" element={<InventoryHistory />} />
+                    </Route>
 
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-              </BrowserRouter>
-            </TooltipProvider>
-          </InlineEditProvider>
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </BrowserRouter>
+              </TooltipProvider>
+            </InlineEditProvider>
+          </CartProvider>
         </AuthProvider>
       </LanguageProvider>
       </ThemeProvider>

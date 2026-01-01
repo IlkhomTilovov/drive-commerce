@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ShoppingCart, Check, X } from 'lucide-react';
+import { ArrowRight, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -9,6 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatPrice } from '@/lib/utils';
 import { InlineEdit } from '@/components/InlineEdit';
+import { AddToCartButton } from '@/components/cart/AddToCartButton';
 
 // Type for public product view (excludes sensitive data)
 interface PublicProduct {
@@ -223,13 +224,11 @@ export const FeaturedProducts: React.FC = () => {
                       <span className="font-display text-lg font-bold text-primary">
                         {formatPrice(product.selling_price, language)}
                       </span>
-                      <Button 
-                        size="icon" 
-                        variant="outline" 
-                        className="h-9 w-9 rounded-lg border-border hover:border-primary hover:bg-primary hover:text-primary-foreground transition-colors"
-                      >
-                        <ShoppingCart className="h-4 w-4" />
-                      </Button>
+                      <AddToCartButton
+                        product={product}
+                        variant="icon"
+                        className="h-9 w-9 rounded-lg"
+                      />
                     </div>
                   </div>
                 </div>
