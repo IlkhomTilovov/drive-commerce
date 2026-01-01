@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Mail, Lock, ArrowRight, Loader2 } from 'lucide-react';
+import { Mail, Lock, ArrowRight, Loader2, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,13 +16,12 @@ const authSchema = z.object({
 });
 
 const Auth: React.FC = () => {
-  const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   
-  const { signIn, signUp, user } = useAuth();
+  const { signIn, user } = useAuth();
   const { language } = useLanguage();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -35,48 +34,30 @@ const Auth: React.FC = () => {
 
   const texts = {
     uz: {
-      loginTitle: 'Hisobga kirish',
-      signupTitle: 'Roʻyxatdan oʻtish',
+      loginTitle: 'Admin kirish',
       email: 'Email',
       password: 'Parol',
       loginBtn: 'Kirish',
-      signupBtn: 'Roʻyxatdan oʻtish',
-      noAccount: 'Hisobingiz yoʻqmi?',
-      hasAccount: 'Hisobingiz bormi?',
-      switchToSignup: 'Roʻyxatdan oʻting',
-      switchToLogin: 'Kiring',
+      adminOnly: 'Faqat adminlar uchun kirish',
       successLogin: 'Muvaffaqiyatli kirdingiz!',
-      successSignup: 'Muvaffaqiyatli roʻyxatdan oʻtdingiz!',
       error: 'Xatolik yuz berdi',
     },
     ru: {
-      loginTitle: 'Вход в аккаунт',
-      signupTitle: 'Регистрация',
+      loginTitle: 'Вход для администратора',
       email: 'Email',
       password: 'Пароль',
       loginBtn: 'Войти',
-      signupBtn: 'Зарегистрироваться',
-      noAccount: 'Нет аккаунта?',
-      hasAccount: 'Уже есть аккаунт?',
-      switchToSignup: 'Зарегистрируйтесь',
-      switchToLogin: 'Войти',
+      adminOnly: 'Только для администраторов',
       successLogin: 'Успешный вход!',
-      successSignup: 'Успешная регистрация!',
       error: 'Произошла ошибка',
     },
     en: {
-      loginTitle: 'Sign in to your account',
-      signupTitle: 'Create an account',
+      loginTitle: 'Admin Login',
       email: 'Email',
       password: 'Password',
       loginBtn: 'Sign In',
-      signupBtn: 'Sign Up',
-      noAccount: "Don't have an account?",
-      hasAccount: 'Already have an account?',
-      switchToSignup: 'Sign up',
-      switchToLogin: 'Sign in',
+      adminOnly: 'Admin access only',
       successLogin: 'Successfully signed in!',
-      successSignup: 'Successfully signed up!',
       error: 'An error occurred',
     },
   };
@@ -101,34 +82,18 @@ const Auth: React.FC = () => {
     setIsLoading(true);
 
     try {
-      if (isLogin) {
-        const { error } = await signIn(email, password);
-        if (error) {
-          toast({
-            variant: 'destructive',
-            title: t.error,
-            description: error.message,
-          });
-        } else {
-          toast({
-            title: t.successLogin,
-          });
-          navigate('/');
-        }
+      const { error } = await signIn(email, password);
+      if (error) {
+        toast({
+          variant: 'destructive',
+          title: t.error,
+          description: error.message,
+        });
       } else {
-        const { error } = await signUp(email, password);
-        if (error) {
-          toast({
-            variant: 'destructive',
-            title: t.error,
-            description: error.message,
-          });
-        } else {
-          toast({
-            title: t.successSignup,
-          });
-          navigate('/');
-        }
+        toast({
+          title: t.successLogin,
+        });
+        navigate('/');
       }
     } catch (error) {
       toast({
@@ -144,7 +109,8 @@ const Auth: React.FC = () => {
   return (
     <>
       <Helmet>
-        <title>{isLogin ? t.loginTitle : t.signupTitle} | AutoParts</title>
+        <title>{t.loginTitle} | AutoParts</title>
+        <meta name="robots" content="noindex, nofollow" />
       </Helmet>
 
       <div className="flex min-h-screen">
@@ -163,18 +129,14 @@ const Auth: React.FC = () => {
 
             {/* Title */}
             <h1 className="mb-2 font-display text-3xl font-bold">
-              {isLogin ? t.loginTitle : t.signupTitle}
+              {t.loginTitle}
             </h1>
-            <p className="mb-8 text-muted-foreground">
-              {isLogin ? t.noAccount : t.hasAccount}{' '}
-              <button
-                type="button"
-                onClick={() => setIsLogin(!isLogin)}
-                className="text-primary hover:underline"
-              >
-                {isLogin ? t.switchToSignup : t.switchToLogin}
-              </button>
-            </p>
+            
+            {/* Admin Only Notice */}
+            <div className="mb-6 flex items-center gap-2 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+              <Shield className="h-4 w-4 text-primary" />
+              <span>{t.adminOnly}</span>
+            </div>
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -188,7 +150,7 @@ const Auth: React.FC = () => {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="pl-10"
-                    placeholder="email@example.com"
+                    placeholder="admin@example.com"
                   />
                 </div>
                 {errors.email && (
@@ -223,7 +185,7 @@ const Auth: React.FC = () => {
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
                   <>
-                    {isLogin ? t.loginBtn : t.signupBtn}
+                    {t.loginBtn}
                     <ArrowRight className="h-4 w-4" />
                   </>
                 )}
