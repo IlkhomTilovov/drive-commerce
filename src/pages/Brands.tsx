@@ -97,39 +97,43 @@ const Brands: React.FC = () => {
                     <Link
                       key={brand.id}
                       to={`/brand/${brand.slug}`}
-                      className="group relative overflow-hidden rounded-xl border border-border bg-card p-6 transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5"
+                      className="group relative overflow-hidden rounded-xl border border-border bg-card transition-all hover:border-primary/50 hover:shadow-lg hover:shadow-primary/5"
                     >
-                      {/* Logo */}
-                      <div className="mb-4 flex h-20 items-center justify-center">
+                      {/* Logo/Image */}
+                      <div className="aspect-[4/3] overflow-hidden bg-muted/50">
                         {brand.logo_url ? (
                           <img
                             src={brand.logo_url}
                             alt={getLocalizedField(brand, 'name')}
-                            className="h-16 w-auto object-contain transition-transform group-hover:scale-110"
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                           />
                         ) : (
-                          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-primary">
-                            <span className="font-display text-2xl font-bold text-primary-foreground">
-                              {getLocalizedField(brand, 'name').charAt(0)}
-                            </span>
+                          <div className="flex h-full w-full items-center justify-center">
+                            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-primary">
+                              <span className="font-display text-2xl font-bold text-primary-foreground">
+                                {getLocalizedField(brand, 'name').charAt(0)}
+                              </span>
+                            </div>
                           </div>
                         )}
                       </div>
 
                       {/* Info */}
-                      <h3 className="mb-2 font-display text-xl font-semibold transition-colors group-hover:text-primary">
-                        {getLocalizedField(brand, 'name')}
-                      </h3>
-                      {getLocalizedField(brand, 'description') && (
-                        <p className="mb-4 line-clamp-2 text-sm text-muted-foreground">
-                          {getLocalizedField(brand, 'description')}
-                        </p>
-                      )}
+                      <div className="p-4">
+                        <h3 className="mb-2 font-display text-xl font-semibold transition-colors group-hover:text-primary">
+                          {getLocalizedField(brand, 'name')}
+                        </h3>
+                        {getLocalizedField(brand, 'description') && (
+                          <p className="mb-3 line-clamp-2 text-sm text-muted-foreground">
+                            {getLocalizedField(brand, 'description')}
+                          </p>
+                        )}
 
-                      {/* Arrow */}
-                      <div className="flex items-center gap-1 text-sm font-medium text-primary">
-                        <span>{defaults.viewMore[language]}</span>
-                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                        {/* Arrow */}
+                        <div className="flex items-center gap-1 text-sm font-medium text-primary">
+                          <span>{defaults.viewMore[language]}</span>
+                          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                        </div>
                       </div>
                     </Link>
                   ))}
