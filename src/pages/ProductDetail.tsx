@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AddToCartButton } from '@/components/cart/AddToCartButton';
 import { formatPrice } from '@/lib/utils';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 import NotFound from './NotFound';
 
 // Type for public product view (excludes sensitive data)
@@ -194,22 +195,29 @@ const ProductDetail: React.FC = () => {
             <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-muted">
               {images.length > 0 ? (
                 <>
-                  <img
+                  <OptimizedImage
                     src={images[selectedImageIndex]}
                     alt={productName}
-                    className="h-full w-full object-cover"
+                    aspectRatio="1/1"
+                    priority={selectedImageIndex === 0}
+                    className="h-full w-full"
+                    fallback={
+                      <div className="flex h-full items-center justify-center">
+                        <Package className="h-24 w-24 text-muted-foreground/30" />
+                      </div>
+                    }
                   />
                   {images.length > 1 && (
                     <>
                       <button
                         onClick={handlePrevImage}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-background/80 backdrop-blur-sm border border-border flex items-center justify-center hover:bg-background transition-colors"
+                        className="absolute left-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-background/80 backdrop-blur-sm border border-border flex items-center justify-center hover:bg-background transition-colors z-10"
                       >
                         <ChevronLeft className="h-5 w-5" />
                       </button>
                       <button
                         onClick={handleNextImage}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-background/80 backdrop-blur-sm border border-border flex items-center justify-center hover:bg-background transition-colors"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 h-10 w-10 rounded-full bg-background/80 backdrop-blur-sm border border-border flex items-center justify-center hover:bg-background transition-colors z-10"
                       >
                         <ChevronRight className="h-5 w-5" />
                       </button>
@@ -238,7 +246,7 @@ const ProductDetail: React.FC = () => {
               </div>
             </div>
 
-            {/* Thumbnails */}
+            {/* Thumbnails - Lazy loaded */}
             {images.length > 1 && (
               <div className="flex gap-2 overflow-x-auto pb-2">
                 {images.map((image, index) => (
@@ -251,10 +259,11 @@ const ProductDetail: React.FC = () => {
                         : 'border-border hover:border-primary/50'
                     }`}
                   >
-                    <img
+                    <OptimizedImage
                       src={image}
                       alt={`${productName} ${index + 1}`}
-                      className="h-full w-full object-cover"
+                      aspectRatio="1/1"
+                      showBlur={false}
                     />
                   </button>
                 ))}
@@ -272,7 +281,13 @@ const ProductDetail: React.FC = () => {
                   className="inline-flex items-center gap-2 rounded-full bg-muted px-4 py-1.5 text-sm font-medium hover:bg-muted/80 transition-colors"
                 >
                   {product.brand.logo_url && (
-                    <img src={product.brand.logo_url} alt={brandName} className="h-4 w-auto" />
+                    <OptimizedImage 
+                      src={product.brand.logo_url} 
+                      alt={brandName} 
+                      containerClassName="h-4 w-auto"
+                      objectFit="contain"
+                      showBlur={false}
+                    />
                   )}
                   {brandName}
                 </Link>

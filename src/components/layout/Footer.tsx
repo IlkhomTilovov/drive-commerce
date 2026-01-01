@@ -4,6 +4,7 @@ import { Phone, Mail, MapPin, Facebook, Instagram, Youtube, Send } from 'lucide-
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
 import { InlineEdit } from '@/components/InlineEdit';
+import { OptimizedImage } from '@/components/ui/optimized-image';
 
 export const Footer: React.FC = () => {
   const { t, language } = useLanguage();
@@ -76,10 +77,12 @@ export const Footer: React.FC = () => {
           <div className="space-y-4">
             <Link to="/" className="flex items-center gap-2">
               {logoUrl ? (
-                <img 
+                <OptimizedImage 
                   src={logoUrl} 
                   alt={siteName} 
-                  className="h-10 w-auto object-contain"
+                  containerClassName="h-10 w-auto"
+                  objectFit="contain"
+                  showBlur={false}
                 />
               ) : (
                 <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-primary">

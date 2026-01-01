@@ -1,10 +1,20 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Truck, Shield, Package } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { InlineEdit } from '@/components/InlineEdit';
 import heroImage from '@/assets/hero-auto-parts.png';
+
+// Preload hero image for instant display
+const preloadHeroImage = () => {
+  const link = document.createElement('link');
+  link.rel = 'preload';
+  link.as = 'image';
+  link.href = heroImage;
+  link.fetchPriority = 'high';
+  document.head.appendChild(link);
+};
 
 export const HeroSection: React.FC = () => {
   const { language } = useLanguage();
@@ -32,13 +42,24 @@ export const HeroSection: React.FC = () => {
     cta_secondary: language === 'uz' ? "Katalogni ko'rish" : language === 'ru' ? 'Смотреть каталог' : 'View Catalog',
   };
 
+  // Preload hero image on mount
+  useEffect(() => {
+    preloadHeroImage();
+  }, []);
+
   return (
     <section className="relative min-h-[90vh] flex items-center overflow-hidden">
-      {/* Background Image */}
-      <div 
-        className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: `url(${heroImage})` }}
-      />
+      {/* Background Image - Priority loaded with eager loading */}
+      <div className="absolute inset-0">
+        <img 
+          src={heroImage}
+          alt="Auto Parts Hero Background"
+          loading="eager"
+          decoding="sync"
+          fetchPriority="high"
+          className="h-full w-full object-cover object-center"
+        />
+      </div>
       
       {/* Gradient Overlay */}
       <div className="absolute inset-0 bg-gradient-to-r from-background via-background/95 to-background/20" />
