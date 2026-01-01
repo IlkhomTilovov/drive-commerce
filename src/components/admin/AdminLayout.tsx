@@ -3,7 +3,16 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { AdminSidebar } from './AdminSidebar';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAdminTitle } from '@/hooks/useAdminTitle';
 import { Loader2 } from 'lucide-react';
+
+// Wrapper component that uses the admin title hook
+const AdminContent: React.FC = () => {
+  // This hook sets document.title automatically
+  useAdminTitle();
+  
+  return <Outlet />;
+};
 
 export const AdminLayout: React.FC = () => {
   const { user, isAdmin, isLoading } = useAuth();
@@ -37,7 +46,7 @@ export const AdminLayout: React.FC = () => {
             <div className="flex-1" />
           </header>
           <main className="flex-1 p-6">
-            <Outlet />
+            <AdminContent />
           </main>
         </div>
       </div>
