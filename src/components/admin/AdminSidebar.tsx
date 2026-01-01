@@ -8,7 +8,9 @@ import {
   ArrowUpFromLine, 
   History,
   LogOut,
-  ChevronLeft
+  ChevronLeft,
+  ShoppingCart,
+  Settings
 } from 'lucide-react';
 import { NavLink as RouterNavLink, useNavigate } from 'react-router-dom';
 import {
@@ -30,9 +32,14 @@ import { cn } from '@/lib/utils';
 
 const mainMenuItems = [
   { title: 'Dashboard', url: '/admin', icon: LayoutDashboard },
+  { title: 'Buyurtmalar', url: '/admin/orders', icon: ShoppingCart },
   { title: 'Brendlar', url: '/admin/brands', icon: Building2 },
   { title: 'Kategoriyalar', url: '/admin/categories', icon: FolderTree },
   { title: 'Mahsulotlar', url: '/admin/products', icon: Package },
+];
+
+const settingsMenuItems = [
+  { title: 'Telegram', url: '/admin/settings/telegram', icon: Settings },
 ];
 
 const warehouseMenuItems = [
@@ -104,6 +111,35 @@ export const AdminSidebar: React.FC = () => {
           <SidebarGroupContent>
             <SidebarMenu>
               {warehouseMenuItems.map((item) => (
+                <SidebarMenuItem key={item.url}>
+                  <SidebarMenuButton asChild>
+                    <RouterNavLink
+                      to={item.url}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex items-center gap-3 rounded-lg px-3 py-2 transition-colors',
+                          isActive
+                            ? 'bg-primary/10 text-primary'
+                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                        )
+                      }
+                    >
+                      <item.icon className="h-4 w-4" />
+                      {!collapsed && <span>{item.title}</span>}
+                    </RouterNavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {/* Sozlamalar menyusi */}
+        <SidebarGroup>
+          <SidebarGroupLabel>Sozlamalar</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {settingsMenuItems.map((item) => (
                 <SidebarMenuItem key={item.url}>
                   <SidebarMenuButton asChild>
                     <RouterNavLink

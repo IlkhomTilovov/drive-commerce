@@ -21,6 +21,59 @@ interface OrderPayload {
   items: CartItem[];
 }
 
+// Send Telegram notification
+async function sendTelegramNotification(
+  botToken: string,
+  chatId: string,
+  order: {
+    id: string;
+    customer_name: string;
+    phone: string;
+    city?: string;
+    address?: string;
+    total_amount: number;
+  },
+  itemCount: number
+) {
+  const formatPrice = (price: number) => {
+    return new Intl.NumberFormat('uz-UZ').format(price) + " so'm";
+  };
+
+  const message = `🧾 <b>Yangi buyurtma!</b>
+
+🆔 Buyurtma ID: <code>#${order.id.slice(0, 8)}</code>
+👤 Mijoz: ${order.customer_name}
+📞 Telefon: ${order.phone}
+📦 Mahsulotlar: ${itemCount} ta
+💰 Summa: <b>${formatPrice(order.total_amount)}</b>
+
+📍 Manzil:
+${order.city || ''} ${order.address || 'Olib ketish'}
+
+👉 Admin panelga kirib ko'ring`;
+
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: message,
+        parse_mode: 'HTML',
+      }),
+    });
+
+    const result = await response.json();
+    if (!result.ok) {
+      console.error('Telegram API error:', result.description);
+    } else {
+      console.log('Telegram notification sent successfully');
+    }
+  } catch (error) {
+    console.error('Failed to send Telegram notification:', error);
+  }
+}
+
 Deno.serve(async (req) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
@@ -181,6 +234,34 @@ Deno.serve(async (req) => {
     }
 
     console.log('Order completed successfully:', order.id);
+
+    // Send Telegram notification (async, don't wait)
+    try {
+      const { data: telegramSettings } = await supabase
+        .from('telegram_settings')
+        .select('bot_token, chat_id, is_enabled')
+        .limit(1)
+        .single();
+
+      if (telegramSettings?.is_enabled && telegramSettings.bot_token && telegramSettings.chat_id) {
+        // Don't await - send in background
+        sendTelegramNotification(
+          telegramSettings.bot_token,
+          telegramSettings.chat_id,
+          {
+            id: order.id,
+            customer_name: body.customer_name,
+            phone: body.phone,
+            city: body.city,
+            address: body.address,
+            total_amount: totalAmount,
+          },
+          orderItems.length
+        );
+      }
+    } catch (telegramError) {
+      console.error('Error fetching telegram settings:', telegramError);
+    }
 
     return new Response(
       JSON.stringify({

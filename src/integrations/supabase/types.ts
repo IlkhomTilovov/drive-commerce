@@ -471,6 +471,33 @@ export type Database = {
           },
         ]
       }
+      telegram_settings: {
+        Row: {
+          bot_token: string | null
+          chat_id: string | null
+          id: string
+          is_enabled: boolean | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          bot_token?: string | null
+          chat_id?: string | null
+          id?: string
+          is_enabled?: boolean | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          bot_token?: string | null
+          chat_id?: string | null
+          id?: string
+          is_enabled?: boolean | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
