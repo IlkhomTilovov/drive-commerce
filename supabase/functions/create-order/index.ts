@@ -5,6 +5,17 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+const extractBotToken = (raw: string) => {
+  const match = raw.match(/(\d+:[A-Za-z0-9_-]{20,})/);
+  return (match?.[1] ?? raw).trim();
+};
+
+const safeTokenInfo = (token: string) => ({
+  token_len: token?.length ?? 0,
+  token_prefix: token ? token.slice(0, 6) : '',
+});
+
+
 interface CartItem {
   productId: string;
   quantity: number;
@@ -35,6 +46,14 @@ async function sendTelegramNotification(
   },
   itemCount: number
 ) {
+  const normalizedToken = extractBotToken(botToken);
+  const normalizedChatId = String(chatId).trim();
+
+  if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(normalizedToken)) {
+    console.error('Invalid Telegram bot token format', safeTokenInfo(normalizedToken));
+    return;
+  }
+
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('uz-UZ').format(price) + " so'm";
   };
@@ -53,19 +72,24 @@ ${order.city || ''} ${order.address || 'Olib ketish'}
 👉 Admin panelga kirib ko'ring`;
 
   try {
-    const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+    const response = await fetch(`https://api.telegram.org/bot${normalizedToken}/sendMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        chat_id: chatId,
+        chat_id: normalizedChatId,
         text: message,
         parse_mode: 'HTML',
       }),
     });
 
-    const result = await response.json();
-    if (!result.ok) {
-      console.error('Telegram API error:', result.description);
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok || !result?.ok) {
+      console.error('Telegram API error:', {
+        status: response.status,
+        description: result?.description,
+        ...safeTokenInfo(normalizedToken),
+      });
     } else {
       console.log('Telegram notification sent successfully');
     }
@@ -73,6 +97,7 @@ ${order.city || ''} ${order.address || 'Olib ketish'}
     console.error('Failed to send Telegram notification:', error);
   }
 }
+
 
 Deno.serve(async (req) => {
   // Handle CORS preflight
@@ -235,19 +260,18 @@ Deno.serve(async (req) => {
 
     console.log('Order completed successfully:', order.id);
 
-    // Send Telegram notification (async, don't wait)
+    // Send Telegram notification
     try {
       const { data: telegramSettings } = await supabase
         .from('telegram_settings')
         .select('bot_token, chat_id, is_enabled')
         .limit(1)
-        .single();
+        .maybeSingle();
 
       if (telegramSettings?.is_enabled && telegramSettings.bot_token && telegramSettings.chat_id) {
-        // Don't await - send in background
-        sendTelegramNotification(
-          telegramSettings.bot_token,
-          telegramSettings.chat_id,
+        const task = sendTelegramNotification(
+          String(telegramSettings.bot_token),
+          String(telegramSettings.chat_id),
           {
             id: order.id,
             customer_name: body.customer_name,
@@ -258,10 +282,21 @@ Deno.serve(async (req) => {
           },
           orderItems.length
         );
+
+        // Keep running even after responding (avoids dropped Telegram requests)
+        const er = (globalThis as any).EdgeRuntime;
+        if (er?.waitUntil) {
+          er.waitUntil(task);
+        } else {
+          await task;
+        }
+      } else {
+        console.log('Telegram notification skipped (disabled or missing settings)');
       }
     } catch (telegramError) {
-      console.error('Error fetching telegram settings:', telegramError);
+      console.error('Error sending telegram notification:', telegramError);
     }
+
 
     return new Response(
       JSON.stringify({

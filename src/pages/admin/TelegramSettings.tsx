@@ -36,8 +36,8 @@ const TelegramSettings: React.FC = () => {
 
   useEffect(() => {
     if (settings) {
-      setBotToken(settings.bot_token || '');
-      setChatId(settings.chat_id || '');
+      setBotToken(extractBotToken(settings.bot_token || ''));
+      setChatId((settings.chat_id || '').trim());
       setIsEnabled(settings.is_enabled || false);
     }
   }, [settings]);
