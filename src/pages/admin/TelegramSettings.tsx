@@ -9,6 +9,11 @@ import { Switch } from '@/components/ui/switch';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
 
+const extractBotToken = (raw: string) => {
+  const match = raw.match(/(\d+:[A-Za-z0-9_-]{20,})/);
+  return (match?.[1] ?? raw).trim();
+};
+
 const TelegramSettings: React.FC = () => {
   const queryClient = useQueryClient();
   const [botToken, setBotToken] = useState('');
@@ -39,14 +44,27 @@ const TelegramSettings: React.FC = () => {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase
-        .from('telegram_settings')
-        .update({
-          bot_token: botToken || null,
-          chat_id: chatId || null,
-          is_enabled: isEnabled,
-        })
-        .eq('id', settings?.id);
+      const normalizedToken = botToken ? extractBotToken(botToken) : null;
+      const normalizedChatId = chatId ? chatId.trim() : null;
+
+      if (settings?.id) {
+        const { error } = await supabase
+          .from('telegram_settings')
+          .update({
+            bot_token: normalizedToken,
+            chat_id: normalizedChatId,
+            is_enabled: isEnabled,
+          })
+          .eq('id', settings.id);
+        if (error) throw error;
+        return;
+      }
+
+      const { error } = await supabase.from('telegram_settings').insert({
+        bot_token: normalizedToken,
+        chat_id: normalizedChatId,
+        is_enabled: isEnabled,
+      });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -59,36 +77,36 @@ const TelegramSettings: React.FC = () => {
   });
 
   const testConnection = async () => {
-    if (!botToken || !chatId) {
+    const normalizedToken = extractBotToken(botToken);
+    const normalizedChatId = chatId.trim();
+
+    if (!normalizedToken || !normalizedChatId) {
       toast.error('Bot token va Chat ID kiritilishi kerak');
       return;
     }
 
     setTestStatus('testing');
-    
+
     try {
-      const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: '✅ Test xabari\n\nTelegram integratsiyasi muvaffaqiyatli ishlayapti!',
-          parse_mode: 'HTML',
-        }),
+      const { data, error } = await supabase.functions.invoke('telegram-test', {
+        body: {
+          botToken: normalizedToken,
+          chatId: normalizedChatId,
+        },
       });
 
-      const result = await response.json();
-      
-      if (result.ok) {
+      if (error) throw error;
+
+      if (data?.ok) {
         setTestStatus('success');
         toast.success('Test xabari yuborildi!');
       } else {
         setTestStatus('error');
-        toast.error(`Xatolik: ${result.description}`);
+        toast.error(`Xatolik: ${data?.error ?? 'Noma’lum xatolik'}`);
       }
     } catch (error) {
       setTestStatus('error');
-      toast.error('Telegram bilan bog\'lanishda xatolik');
+      toast.error("Telegram bilan bog'lanishda xatolik");
     }
   };
 
@@ -143,7 +161,7 @@ const TelegramSettings: React.FC = () => {
               type="password"
               placeholder="123456789:ABCdefGHIjklMNOpqrsTUVwxyz..."
               value={botToken}
-              onChange={(e) => setBotToken(e.target.value)}
+              onChange={(e) => setBotToken(extractBotToken(e.target.value))}
             />
             <p className="text-xs text-muted-foreground">
               @BotFather dan olingan bot token

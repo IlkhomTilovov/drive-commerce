@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.update-admin-status]
 verify_jwt = false
+
+[functions.telegram-test]
+verify_jwt = false
