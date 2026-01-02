@@ -2,3 +2,12 @@ project_id = "zfbsdfwujazaodajwmft"
 
 [functions.create-order]
 verify_jwt = false
+
+[functions.create-admin]
+verify_jwt = false
+
+[functions.get-admin-users]
+verify_jwt = false
+
+[functions.update-admin-status]
+verify_jwt = false
