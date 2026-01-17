@@ -241,57 +241,152 @@ export type Database = {
           },
         ]
       }
+      customer_audit_log: {
+        Row: {
+          action: string
+          changed_fields: string[] | null
+          created_at: string
+          customer_id: string
+          id: string
+          new_data: Json | null
+          old_data: Json | null
+          performed_by: string | null
+        }
+        Insert: {
+          action: string
+          changed_fields?: string[] | null
+          created_at?: string
+          customer_id: string
+          id?: string
+          new_data?: Json | null
+          old_data?: Json | null
+          performed_by?: string | null
+        }
+        Update: {
+          action?: string
+          changed_fields?: string[] | null
+          created_at?: string
+          customer_id?: string
+          id?: string
+          new_data?: Json | null
+          old_data?: Json | null
+          performed_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_audit_log_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customers: {
         Row: {
           address: string | null
           city: string | null
           created_at: string
+          created_by: string | null
+          credit_limit: number | null
+          date_of_birth: string | null
           full_name: string
+          guarantor_address: string | null
+          guarantor_full_name: string | null
+          guarantor_phone: string | null
+          housing_type: string | null
           id: string
+          initial_payment_percentage: number | null
+          max_credit_duration_months: number | null
+          monthly_income: number | null
           notes: string | null
+          passport_issue_date: string | null
+          passport_issuing_authority: string | null
           passport_number: string | null
           passport_series: string | null
           phone: string
+          position: string | null
           remaining_debt: number
+          risk_level: string | null
+          secondary_phone: string | null
+          sms_verified: boolean | null
           status: string
           total_debt: number
           total_paid: number
           updated_at: string
+          updated_by: string | null
           user_id: string | null
+          workplace: string | null
         }
         Insert: {
           address?: string | null
           city?: string | null
           created_at?: string
+          created_by?: string | null
+          credit_limit?: number | null
+          date_of_birth?: string | null
           full_name: string
+          guarantor_address?: string | null
+          guarantor_full_name?: string | null
+          guarantor_phone?: string | null
+          housing_type?: string | null
           id?: string
+          initial_payment_percentage?: number | null
+          max_credit_duration_months?: number | null
+          monthly_income?: number | null
           notes?: string | null
+          passport_issue_date?: string | null
+          passport_issuing_authority?: string | null
           passport_number?: string | null
           passport_series?: string | null
           phone: string
+          position?: string | null
           remaining_debt?: number
+          risk_level?: string | null
+          secondary_phone?: string | null
+          sms_verified?: boolean | null
           status?: string
           total_debt?: number
           total_paid?: number
           updated_at?: string
+          updated_by?: string | null
           user_id?: string | null
+          workplace?: string | null
         }
         Update: {
           address?: string | null
           city?: string | null
           created_at?: string
+          created_by?: string | null
+          credit_limit?: number | null
+          date_of_birth?: string | null
           full_name?: string
+          guarantor_address?: string | null
+          guarantor_full_name?: string | null
+          guarantor_phone?: string | null
+          housing_type?: string | null
           id?: string
+          initial_payment_percentage?: number | null
+          max_credit_duration_months?: number | null
+          monthly_income?: number | null
           notes?: string | null
+          passport_issue_date?: string | null
+          passport_issuing_authority?: string | null
           passport_number?: string | null
           passport_series?: string | null
           phone?: string
+          position?: string | null
           remaining_debt?: number
+          risk_level?: string | null
+          secondary_phone?: string | null
+          sms_verified?: boolean | null
           status?: string
           total_debt?: number
           total_paid?: number
           updated_at?: string
+          updated_by?: string | null
           user_id?: string | null
+          workplace?: string | null
         }
         Relationships: []
       }
