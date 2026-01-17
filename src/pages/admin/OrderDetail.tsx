@@ -1,12 +1,13 @@
 import React from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
-import { ArrowLeft, Package, MapPin, User, Phone, Mail, MessageSquare } from 'lucide-react';
+import { ArrowLeft, Package, MapPin, User, Phone, Mail, MessageSquare, CreditCard, FileText, Calendar, Banknote } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
 import {
   Select,
   SelectContent,
@@ -29,6 +30,12 @@ const statusConfig: Record<string, { label: string; variant: 'default' | 'second
   processing: { label: "Ko'rib chiqilmoqda", variant: 'secondary' },
   completed: { label: 'Yakunlangan', variant: 'outline' },
   cancelled: { label: 'Bekor qilingan', variant: 'destructive' },
+};
+
+const contractStatusConfig: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
+  active: { label: 'Faol', variant: 'default' },
+  closed: { label: 'Yopilgan', variant: 'outline' },
+  overdue: { label: 'Muddati o\'tgan', variant: 'destructive' },
 };
 
 const OrderDetail: React.FC = () => {
@@ -61,6 +68,45 @@ const OrderDetail: React.FC = () => {
       return data;
     },
     enabled: !!orderId,
+  });
+
+  // Fetch nasiya contract if exists
+  const { data: nasiyaContract } = useQuery({
+    queryKey: ['admin-order-contract', orderId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('nasiya_contracts')
+        .select(`
+          *,
+          customers (
+            id,
+            full_name,
+            phone,
+            passport_series,
+            passport_number
+          )
+        `)
+        .eq('order_id', orderId)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!orderId,
+  });
+
+  // Fetch payment schedule if contract exists
+  const { data: paymentSchedule } = useQuery({
+    queryKey: ['admin-contract-schedule', nasiyaContract?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('payment_schedule')
+        .select('*')
+        .eq('contract_id', nasiyaContract?.id)
+        .order('due_date', { ascending: true });
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!nasiyaContract?.id,
   });
 
   const updateStatusMutation = useMutation({
@@ -263,7 +309,23 @@ const OrderDetail: React.FC = () => {
       {/* Order Summary */}
       <Card>
         <CardContent className="pt-6">
-          <div className="flex justify-end">
+          <div className="flex justify-between items-start">
+            <div className="space-y-1">
+              <p className="text-sm text-muted-foreground">To'lov usuli</p>
+              <div className="flex items-center gap-2">
+                {order.payment_method === 'nasiya' ? (
+                  <>
+                    <CreditCard className="h-4 w-4 text-primary" />
+                    <span className="font-medium">Nasiya (bo'lib to'lash)</span>
+                  </>
+                ) : (
+                  <>
+                    <Banknote className="h-4 w-4 text-primary" />
+                    <span className="font-medium">Naqd pul</span>
+                  </>
+                )}
+              </div>
+            </div>
             <div className="w-64 space-y-2">
               <div className="flex justify-between text-lg font-bold border-t pt-2">
                 <span>Umumiy summa:</span>
@@ -273,6 +335,144 @@ const OrderDetail: React.FC = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Nasiya Contract Details */}
+      {nasiyaContract && (
+        <Card className="border-primary/20 bg-primary/5">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5" />
+                Nasiya Shartnomasi
+              </CardTitle>
+              <Badge variant={contractStatusConfig[nasiyaContract.status]?.variant || 'default'}>
+                {contractStatusConfig[nasiyaContract.status]?.label || nasiyaContract.status}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            {/* Contract Info Grid */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="space-y-1">
+                <p className="text-sm text-muted-foreground">Shartnoma raqami</p>
+                <p className="font-bold text-lg">{nasiyaContract.contract_number}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm text-muted-foreground">Boshlanish sanasi</p>
+                <p className="font-medium">{format(new Date(nasiyaContract.start_date), 'dd.MM.yyyy')}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm text-muted-foreground">Tugash sanasi</p>
+                <p className="font-medium">{format(new Date(nasiyaContract.end_date), 'dd.MM.yyyy')}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm text-muted-foreground">Muddat</p>
+                <p className="font-medium">{nasiyaContract.duration_months} oy</p>
+              </div>
+            </div>
+
+            <Separator />
+
+            {/* Customer Passport Info */}
+            {nasiyaContract.customers && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Mijoz</p>
+                  <p className="font-medium">{nasiyaContract.customers.full_name}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Pasport</p>
+                  <p className="font-medium font-mono">
+                    {nasiyaContract.customers.passport_series} {nasiyaContract.customers.passport_number}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <Separator />
+
+            {/* Financial Info */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="p-4 rounded-lg bg-background border">
+                <p className="text-sm text-muted-foreground">Umumiy summa</p>
+                <p className="font-bold text-lg">{formatPrice(nasiyaContract.total_amount)}</p>
+              </div>
+              <div className="p-4 rounded-lg bg-background border">
+                <p className="text-sm text-muted-foreground">Boshlang'ich to'lov</p>
+                <p className="font-bold text-lg text-green-600">{formatPrice(nasiyaContract.initial_payment)}</p>
+              </div>
+              <div className="p-4 rounded-lg bg-background border">
+                <p className="text-sm text-muted-foreground">Oylik to'lov</p>
+                <p className="font-bold text-lg">{formatPrice(nasiyaContract.monthly_payment)}</p>
+              </div>
+              <div className="p-4 rounded-lg bg-background border">
+                <p className="text-sm text-muted-foreground">Qoldiq</p>
+                <p className="font-bold text-lg text-orange-600">{formatPrice(nasiyaContract.remaining_amount)}</p>
+              </div>
+            </div>
+
+            {/* Payment Schedule */}
+            {paymentSchedule && paymentSchedule.length > 0 && (
+              <>
+                <Separator />
+                <div>
+                  <h4 className="font-semibold mb-4 flex items-center gap-2">
+                    <Calendar className="h-4 w-4" />
+                    To'lov jadvali
+                  </h4>
+                  <div className="rounded-lg border overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>#</TableHead>
+                          <TableHead>Sana</TableHead>
+                          <TableHead className="text-right">Summa</TableHead>
+                          <TableHead className="text-right">To'langan</TableHead>
+                          <TableHead>Status</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {paymentSchedule.map((schedule, index) => {
+                          const scheduleStatus = schedule.status === 'paid' 
+                            ? { label: 'To\'langan', variant: 'outline' as const }
+                            : schedule.status === 'overdue'
+                            ? { label: 'Muddati o\'tgan', variant: 'destructive' as const }
+                            : schedule.status === 'partial'
+                            ? { label: 'Qisman', variant: 'secondary' as const }
+                            : { label: 'Kutilmoqda', variant: 'default' as const };
+                          
+                          return (
+                            <TableRow key={schedule.id}>
+                              <TableCell>{index + 1}</TableCell>
+                              <TableCell>{format(new Date(schedule.due_date), 'dd.MM.yyyy')}</TableCell>
+                              <TableCell className="text-right">{formatPrice(schedule.amount)}</TableCell>
+                              <TableCell className="text-right text-green-600">
+                                {schedule.paid_amount > 0 ? formatPrice(schedule.paid_amount) : '-'}
+                              </TableCell>
+                              <TableCell>
+                                <Badge variant={scheduleStatus.variant}>{scheduleStatus.label}</Badge>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* Action Button */}
+            <div className="flex justify-end">
+              <Button variant="outline" asChild>
+                <Link to={`/admin/nasiya/contracts`}>
+                  Barcha shartnomalarni ko'rish
+                </Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 };
