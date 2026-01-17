@@ -418,18 +418,34 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Reduce stock quantities
+    // Reduce stock quantities AND log stock movements for data consistency
     for (const item of body.items) {
       const product = productMap.get(item.productId);
       if (product) {
-        const newQuantity = product.quantity - item.quantity;
-        const { error: updateError } = await supabase
-          .from('products')
-          .update({ quantity: newQuantity })
-          .eq('id', item.productId);
+        // Create stock movement record (this triggers the update_product_quantity trigger)
+        const { error: movementError } = await supabase
+          .from('stock_movements')
+          .insert({
+            product_id: item.productId,
+            movement_type: 'out',
+            quantity: item.quantity,
+            reason: 'sale',
+            purchase_price: product.selling_price,
+            total_amount: product.selling_price * item.quantity,
+            comment: `Buyurtma: #${order.id.slice(0, 8)}${body.payment_method === 'nasiya' ? ' (Nasiya)' : ''}`,
+            document_number: order.id.slice(0, 8).toUpperCase(),
+          });
 
-        if (updateError) {
-          console.error('Error updating stock for product:', item.productId, updateError);
+        if (movementError) {
+          console.error('Error creating stock movement for product:', item.productId, movementError);
+          // Fallback: update product quantity directly if movement fails
+          const newQuantity = product.quantity - item.quantity;
+          await supabase
+            .from('products')
+            .update({ quantity: newQuantity })
+            .eq('id', item.productId);
+        } else {
+          console.log('Stock movement created for product:', item.productId, 'qty:', item.quantity);
         }
       }
     }

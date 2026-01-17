@@ -17,15 +17,17 @@ import {
   Activity,
   Calendar,
   UserPlus,
-  Clock
+  Clock,
+  CreditCard,
+  Users,
+  FileText,
+  TrendingDown,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatPrice, cn } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -44,11 +46,12 @@ import {
   PieChart,
   Pie,
   Cell,
-  LineChart,
-  Line,
   Legend,
 } from 'recharts';
-import { format, subDays, startOfDay, endOfDay } from 'date-fns';
+import { format } from 'date-fns';
+import { useUnifiedDashboard, formatPrice, formatShortPrice } from '@/hooks/useUnifiedDashboard';
+import { supabase } from '@/integrations/supabase/client';
+import { useQuery } from '@tanstack/react-query';
 
 const COLORS = ['#f97316', '#3b82f6', '#22c55e', '#eab308', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#6366f1'];
 
@@ -92,143 +95,10 @@ const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const [selectedMovement, setSelectedMovement] = useState<StockMovement | null>(null);
 
-  const today = new Date();
-  const todayStart = startOfDay(today).toISOString();
-  const todayEnd = endOfDay(today).toISOString();
+  // Use unified dashboard data
+  const { data: dashboardData, isLoading: dataLoading } = useUnifiedDashboard(30);
 
-  // Main statistics
-  const { data: stats, isLoading: statsLoading } = useQuery({
-    queryKey: ['admin-stats'],
-    queryFn: async () => {
-      const [brandsRes, categoriesRes, productsRes] = await Promise.all([
-        supabase.from('brands').select('id', { count: 'exact', head: true }),
-        supabase.from('categories').select('id', { count: 'exact', head: true }),
-        supabase.from('products').select('id, quantity, min_stock_level, purchase_price'),
-      ]);
-
-      const products = productsRes.data || [];
-      const totalStock = products.reduce((sum, p) => sum + (p.quantity || 0), 0);
-      const lowStockProducts = products.filter(p => p.quantity > 0 && p.quantity <= p.min_stock_level);
-      const outOfStockProducts = products.filter(p => p.quantity === 0);
-      const totalValue = products.reduce((sum, p) => sum + ((p.quantity || 0) * Number(p.purchase_price || 0)), 0);
-
-      return {
-        brands: brandsRes.count || 0,
-        categories: categoriesRes.count || 0,
-        products: products.length,
-        totalStock,
-        lowStockCount: lowStockProducts.length,
-        outOfStockCount: outOfStockProducts.length,
-        totalValue,
-      };
-    },
-  });
-
-  // Pending customers count
-  const { data: pendingCustomersCount } = useQuery({
-    queryKey: ['pending-customers-count'],
-    queryFn: async () => {
-      const { count, error } = await supabase
-        .from('customers')
-        .select('id', { count: 'exact', head: true })
-        .eq('status', 'pending');
-      
-      if (error) throw error;
-      return count || 0;
-    },
-  });
-
-  // Today's stock movements
-  const { data: todayStats } = useQuery({
-    queryKey: ['today-stock-stats'],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from('stock_movements')
-        .select('movement_type, quantity, purchase_price, total_amount')
-        .gte('created_at', todayStart)
-        .lte('created_at', todayEnd);
-
-      const movements = data || [];
-      const inMovements = movements.filter(m => m.movement_type === 'in');
-      const outMovements = movements.filter(m => m.movement_type === 'out');
-
-      return {
-        inCount: inMovements.length,
-        inQuantity: inMovements.reduce((sum, m) => sum + m.quantity, 0),
-        inValue: inMovements.reduce((sum, m) => sum + (m.total_amount || m.quantity * (m.purchase_price || 0)), 0),
-        outCount: outMovements.length,
-        outQuantity: outMovements.reduce((sum, m) => sum + m.quantity, 0),
-        outValue: outMovements.reduce((sum, m) => sum + (m.total_amount || 0), 0),
-      };
-    },
-  });
-
-  // Low stock products
-  const { data: lowStockProducts } = useQuery({
-    queryKey: ['low-stock-products'],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from('products')
-        .select(`
-          id, name_uz, sku, quantity, min_stock_level,
-          brand:brands(name_uz),
-          category:categories(name_uz)
-        `)
-        .order('quantity', { ascending: true })
-        .limit(10);
-
-      return data?.filter(p => p.quantity <= p.min_stock_level) || [];
-    },
-  });
-
-  // Products by brand for pie chart
-  const { data: productsByBrand } = useQuery({
-    queryKey: ['products-by-brand'],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from('brands')
-        .select(`id, name_uz, products:products(id)`);
-
-      return data?.map(b => ({
-        id: b.id,
-        name: b.name_uz,
-        value: b.products?.length || 0,
-      })).filter(b => b.value > 0) || [];
-    },
-  });
-
-  // Stock movements for last 30 days chart
-  const { data: movementsByDay } = useQuery({
-    queryKey: ['movements-by-day'],
-    queryFn: async () => {
-      const thirtyDaysAgo = subDays(new Date(), 30).toISOString();
-      const { data } = await supabase
-        .from('stock_movements')
-        .select('movement_type, quantity, created_at')
-        .gte('created_at', thirtyDaysAgo)
-        .order('created_at', { ascending: true });
-
-      // Group by day
-      const grouped: Record<string, { in: number; out: number }> = {};
-      (data || []).forEach(m => {
-        const day = format(new Date(m.created_at), 'dd.MM');
-        if (!grouped[day]) grouped[day] = { in: 0, out: 0 };
-        if (m.movement_type === 'in') {
-          grouped[day].in += m.quantity;
-        } else {
-          grouped[day].out += m.quantity;
-        }
-      });
-
-      return Object.entries(grouped).map(([day, values]) => ({
-        day,
-        Kirim: values.in,
-        Chiqim: values.out,
-      }));
-    },
-  });
-
-  // Recent stock movements
+  // Recent stock movements (separate query for detail modal)
   const { data: recentMovements } = useQuery({
     queryKey: ['recent-stock-movements'],
     queryFn: async () => {
@@ -256,7 +126,7 @@ const Dashboard: React.FC = () => {
   const kpiCards = [
     {
       title: 'Brendlar',
-      value: stats?.brands || 0,
+      value: dashboardData?.brands || 0,
       icon: Building2,
       color: 'text-blue-500',
       bgColor: 'bg-blue-500/10',
@@ -265,7 +135,7 @@ const Dashboard: React.FC = () => {
     },
     {
       title: 'Kategoriyalar',
-      value: stats?.categories || 0,
+      value: dashboardData?.categories || 0,
       icon: FolderTree,
       color: 'text-emerald-500',
       bgColor: 'bg-emerald-500/10',
@@ -274,7 +144,7 @@ const Dashboard: React.FC = () => {
     },
     {
       title: 'Mahsulotlar',
-      value: stats?.products || 0,
+      value: dashboardData?.inventory.totalProducts || 0,
       icon: Package,
       color: 'text-primary',
       bgColor: 'bg-primary/10',
@@ -283,7 +153,7 @@ const Dashboard: React.FC = () => {
     },
     {
       title: 'Umumiy zaxira',
-      value: stats?.totalStock || 0,
+      value: dashboardData?.inventory.totalStock || 0,
       icon: Warehouse,
       color: 'text-violet-500',
       bgColor: 'bg-violet-500/10',
@@ -295,7 +165,7 @@ const Dashboard: React.FC = () => {
   const alertCards = [
     {
       title: 'Kam qolgan',
-      value: stats?.lowStockCount || 0,
+      value: dashboardData?.inventory.lowStockCount || 0,
       icon: AlertTriangle,
       color: 'text-warning',
       bgColor: 'bg-warning/10',
@@ -304,7 +174,7 @@ const Dashboard: React.FC = () => {
     },
     {
       title: 'Tugagan',
-      value: stats?.outOfStockCount || 0,
+      value: dashboardData?.inventory.outOfStockCount || 0,
       icon: PackageX,
       color: 'text-destructive',
       bgColor: 'bg-destructive/10',
@@ -313,8 +183,8 @@ const Dashboard: React.FC = () => {
     },
     {
       title: 'Bugun kirim',
-      value: `${todayStats?.inCount || 0} / +${todayStats?.inQuantity || 0}`,
-      subValue: todayStats?.inValue ? formatPrice(todayStats.inValue, 'uz') : '0 so\'m',
+      value: `${dashboardData?.inventory.todayIn.count || 0} / +${dashboardData?.inventory.todayIn.quantity || 0}`,
+      subValue: dashboardData?.inventory.todayIn.value ? formatPrice(dashboardData.inventory.todayIn.value, 'uz') : '0 so\'m',
       icon: ArrowDownToLine,
       color: 'text-success',
       bgColor: 'bg-success/10',
@@ -323,13 +193,57 @@ const Dashboard: React.FC = () => {
     },
     {
       title: 'Bugun chiqim',
-      value: `${todayStats?.outCount || 0} / -${todayStats?.outQuantity || 0}`,
-      subValue: todayStats?.outValue ? formatPrice(todayStats.outValue, 'uz') : '0 so\'m',
+      value: `${dashboardData?.inventory.todayOut.count || 0} / -${dashboardData?.inventory.todayOut.quantity || 0}`,
+      subValue: dashboardData?.inventory.todayOut.value ? formatPrice(dashboardData.inventory.todayOut.value, 'uz') : '0 so\'m',
       icon: ArrowUpFromLine,
       color: 'text-destructive',
       bgColor: 'bg-destructive/10',
       borderColor: 'border-destructive/30',
       onClick: () => navigate('/admin/inventory?type=out&date=today'),
+    },
+  ];
+
+  // Credit summary cards
+  const creditCards = [
+    {
+      title: 'Nasiya mijozlar',
+      value: dashboardData?.credit.totalCustomers || 0,
+      subValue: `${dashboardData?.credit.activeCustomers || 0} faol`,
+      icon: Users,
+      color: 'text-blue-600',
+      bgColor: 'bg-blue-500/10',
+      borderColor: 'border-blue-500/30',
+      onClick: () => navigate('/admin/nasiya/customers'),
+    },
+    {
+      title: 'Shartnomalar',
+      value: dashboardData?.credit.totalContracts || 0,
+      subValue: `${dashboardData?.credit.activeContracts || 0} faol`,
+      icon: FileText,
+      color: 'text-primary',
+      bgColor: 'bg-primary/10',
+      borderColor: 'border-primary/30',
+      onClick: () => navigate('/admin/nasiya/contracts'),
+    },
+    {
+      title: 'Jami nasiya',
+      value: formatShortPrice(dashboardData?.credit.totalContractValue || 0),
+      subValue: `Yig'ildi: ${formatShortPrice(dashboardData?.credit.totalPaidAmount || 0)}`,
+      icon: CreditCard,
+      color: 'text-emerald-600',
+      bgColor: 'bg-emerald-500/10',
+      borderColor: 'border-emerald-500/30',
+      onClick: () => navigate('/admin/nasiya/analytics'),
+    },
+    {
+      title: 'Qolgan qarz',
+      value: formatShortPrice(dashboardData?.credit.remainingDebt || 0),
+      subValue: `${(dashboardData?.credit.collectionRate || 0).toFixed(1)}% yig'ildi`,
+      icon: TrendingDown,
+      color: dashboardData?.credit.remainingDebt ? 'text-destructive' : 'text-success',
+      bgColor: dashboardData?.credit.remainingDebt ? 'bg-destructive/10' : 'bg-success/10',
+      borderColor: dashboardData?.credit.remainingDebt ? 'border-destructive/30' : 'border-success/30',
+      onClick: () => navigate('/admin/nasiya/analytics'),
     },
   ];
 
@@ -341,7 +255,7 @@ const Dashboard: React.FC = () => {
 
       <div className="space-y-6">
         {/* Pending Customers Alert Banner */}
-        {pendingCustomersCount && pendingCustomersCount > 0 && (
+        {dashboardData?.pendingCustomers && dashboardData.pendingCustomers > 0 && (
           <Card 
             className="border-2 border-amber-500/50 bg-gradient-to-r from-amber-500/10 to-amber-500/5 cursor-pointer hover:shadow-lg transition-all"
             onClick={() => navigate('/admin/nasiya/pending')}
@@ -353,7 +267,7 @@ const Dashboard: React.FC = () => {
                 </div>
                 <div>
                   <p className="font-semibold text-amber-800 dark:text-amber-300">
-                    {pendingCustomersCount} ta mijoz tasdiqlash kutmoqda
+                    {dashboardData.pendingCustomers} ta mijoz tasdiqlash kutmoqda
                   </p>
                   <p className="text-sm text-amber-600 dark:text-amber-400">
                     Yangi ro'yxatdan o'tgan mijozlarni ko'rish va tasdiqlash
@@ -374,7 +288,7 @@ const Dashboard: React.FC = () => {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="font-display text-3xl font-bold">Dashboard</h1>
-            <p className="text-muted-foreground">Ombor va mahsulotlar statistikasi</p>
+            <p className="text-muted-foreground">Ombor va nasiya statistikasi</p>
           </div>
           <Badge variant="outline" className="gap-1">
             <Calendar className="h-3 w-3" />
@@ -382,7 +296,7 @@ const Dashboard: React.FC = () => {
           </Badge>
         </div>
 
-        {/* Main KPI Cards */}
+        {/* Main KPI Cards - Inventory */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {kpiCards.map((stat) => (
             <Card 
@@ -399,10 +313,10 @@ const Dashboard: React.FC = () => {
                 </div>
                 <div className="flex-1">
                   <p className="text-sm text-muted-foreground">{stat.title}</p>
-                  {statsLoading ? (
+                  {dataLoading ? (
                     <Skeleton className="h-8 w-16" />
                   ) : (
-                    <p className="font-display text-2xl font-bold">{stat.value.toLocaleString()}</p>
+                    <p className="font-display text-2xl font-bold">{typeof stat.value === 'number' ? stat.value.toLocaleString() : stat.value}</p>
                   )}
                 </div>
                 <ChevronRight className="h-5 w-5 text-muted-foreground/50" />
@@ -414,6 +328,33 @@ const Dashboard: React.FC = () => {
         {/* Alert & Today Stats Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {alertCards.map((stat) => (
+            <Card 
+              key={stat.title} 
+              className={cn(
+                "cursor-pointer transition-all hover:shadow-md hover:scale-[1.02] border",
+                stat.borderColor
+              )}
+              onClick={stat.onClick}
+            >
+              <CardContent className="flex items-center gap-3 p-4">
+                <div className={cn("flex h-10 w-10 items-center justify-center rounded-lg", stat.bgColor)}>
+                  <stat.icon className={cn("h-5 w-5", stat.color)} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-muted-foreground">{stat.title}</p>
+                  <p className="font-display text-lg font-bold truncate">{stat.value}</p>
+                  {stat.subValue && (
+                    <p className="text-xs text-muted-foreground">{stat.subValue}</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        {/* Credit Summary Cards */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {creditCards.map((stat) => (
             <Card 
               key={stat.title} 
               className={cn(
@@ -450,11 +391,11 @@ const Dashboard: React.FC = () => {
               <CardDescription>Barcha mahsulotlarning umumiy qiymati</CardDescription>
             </CardHeader>
             <CardContent>
-              {statsLoading ? (
+              {dataLoading ? (
                 <Skeleton className="h-14 w-64" />
               ) : (
                 <p className="font-display text-4xl font-bold text-primary">
-                  {formatPrice(stats?.totalValue || 0, 'uz')}
+                  {formatPrice(dashboardData?.inventory.totalValue || 0, 'uz')}
                 </p>
               )}
             </CardContent>
@@ -463,17 +404,17 @@ const Dashboard: React.FC = () => {
           {/* Low Stock Alert Panel */}
           <Card className={cn(
             "border-2",
-            (stats?.lowStockCount || 0) > 0 ? "border-warning/50" : "border-muted"
+            (dashboardData?.inventory.lowStockCount || 0) > 0 ? "border-warning/50" : "border-muted"
           )}>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <div className="flex items-center gap-2">
-                <AlertTriangle className={cn("h-5 w-5", (stats?.lowStockCount || 0) > 0 ? "text-warning" : "text-muted-foreground")} />
+                <AlertTriangle className={cn("h-5 w-5", (dashboardData?.inventory.lowStockCount || 0) > 0 ? "text-warning" : "text-muted-foreground")} />
                 <div>
                   <CardTitle className="text-lg">Kam qolgan mahsulotlar</CardTitle>
-                  <CardDescription>{stats?.lowStockCount || 0} ta mahsulot kam qolgan</CardDescription>
+                  <CardDescription>{dashboardData?.inventory.lowStockCount || 0} ta mahsulot kam qolgan</CardDescription>
                 </div>
               </div>
-              {(lowStockProducts?.length || 0) > 0 && (
+              {(dashboardData?.inventory.lowStockProducts?.length || 0) > 0 && (
                 <Button variant="ghost" size="sm" onClick={() => navigate('/admin/products?filter=low-stock')}>
                   Hammasi
                   <ChevronRight className="ml-1 h-4 w-4" />
@@ -481,9 +422,9 @@ const Dashboard: React.FC = () => {
               )}
             </CardHeader>
             <CardContent className="max-h-[200px] overflow-y-auto">
-              {lowStockProducts && lowStockProducts.length > 0 ? (
+              {dashboardData?.inventory.lowStockProducts && dashboardData.inventory.lowStockProducts.length > 0 ? (
                 <div className="space-y-2">
-                  {lowStockProducts.slice(0, 5).map((product) => (
+                  {dashboardData.inventory.lowStockProducts.slice(0, 5).map((product) => (
                     <div 
                       key={product.id} 
                       className="flex items-center justify-between rounded-lg bg-muted/50 p-3 cursor-pointer hover:bg-muted transition-colors"
@@ -530,11 +471,11 @@ const Dashboard: React.FC = () => {
               </Button>
             </CardHeader>
             <CardContent>
-              {productsByBrand && productsByBrand.length > 0 ? (
+              {dashboardData?.productsByBrand && dashboardData.productsByBrand.length > 0 ? (
                 <ResponsiveContainer width="100%" height={280}>
                   <PieChart>
                     <Pie
-                      data={productsByBrand}
+                      data={dashboardData.productsByBrand}
                       cx="50%"
                       cy="50%"
                       labelLine={false}
@@ -545,7 +486,7 @@ const Dashboard: React.FC = () => {
                       onClick={(data) => navigate(`/admin/products?brand=${data.id}`)}
                       style={{ cursor: 'pointer' }}
                     >
-                      {productsByBrand.map((_, index) => (
+                      {dashboardData.productsByBrand.map((_, index) => (
                         <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                       ))}
                     </Pie>
@@ -575,9 +516,9 @@ const Dashboard: React.FC = () => {
               </Button>
             </CardHeader>
             <CardContent>
-              {movementsByDay && movementsByDay.length > 0 ? (
+              {dashboardData?.inventory.movementsByDay && dashboardData.inventory.movementsByDay.length > 0 ? (
                 <ResponsiveContainer width="100%" height={280}>
-                  <BarChart data={movementsByDay}>
+                  <BarChart data={dashboardData.inventory.movementsByDay}>
                     <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                     <XAxis dataKey="day" tick={{ fontSize: 12 }} />
                     <YAxis tick={{ fontSize: 12 }} />
