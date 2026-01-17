@@ -290,6 +290,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
             phone: phone.trim(),
             email: email.toLowerCase().trim(),
             status: 'pending', // IMPORTANT: Set to pending for admin approval
+            role: 'customer', // IMPORTANT: All customers from this auth page get 'customer' role only
             total_debt: 0,
             total_paid: 0,
             remaining_debt: 0,
