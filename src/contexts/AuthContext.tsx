@@ -4,6 +4,11 @@ import { supabase } from '@/integrations/supabase/client';
 
 type AppRole = 'admin' | 'moderator' | 'super_admin';
 
+interface SignInResult {
+  error: Error | null;
+  notAdmin?: boolean;
+}
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
@@ -11,7 +16,7 @@ interface AuthContextType {
   isSuperAdmin: boolean;
   userRole: AppRole | null;
   isLoading: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  signIn: (email: string, password: string) => Promise<SignInResult>;
   signOut: () => Promise<void>;
 }
 
@@ -93,12 +98,60 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    return { error };
+  const signIn = async (email: string, password: string): Promise<SignInResult> => {
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      
+      if (error) {
+        return { error };
+      }
+
+      // CRITICAL: Check if user is an admin
+      if (data.user) {
+        const { data: adminRole, error: roleError } = await supabase
+          .from('admin_roles')
+          .select('role')
+          .eq('user_id', data.user.id)
+          .maybeSingle();
+
+        // If user is NOT in admin_roles table, deny access
+        if (roleError || !adminRole) {
+          // Sign out immediately - this is NOT an admin
+          await supabase.auth.signOut();
+          return { 
+            error: new Error('Bu kirish faqat adminlar uchun. Mijozlar /customer-auth orqali kirishi kerak.'),
+            notAdmin: true
+          };
+        }
+
+        // Check admin profile status
+        const { data: adminProfile } = await supabase
+          .from('admin_profiles')
+          .select('status')
+          .eq('user_id', data.user.id)
+          .maybeSingle();
+
+        if (adminProfile?.status === 'disabled' || adminProfile?.status === 'blocked') {
+          await supabase.auth.signOut();
+          return { 
+            error: new Error('Sizning admin akkountingiz bloklangan. Super admin bilan bog\'laning.')
+          };
+        }
+
+        // Update admin state
+        const role = adminRole.role as AppRole;
+        setUserRole(role);
+        setIsAdmin(true);
+        setIsSuperAdmin(role === 'super_admin');
+      }
+
+      return { error: null };
+    } catch (error) {
+      return { error: error as Error };
+    }
   };
 
   const signOut = async () => {

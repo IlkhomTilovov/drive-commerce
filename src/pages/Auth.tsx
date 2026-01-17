@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Mail, Lock, ArrowRight, Loader2, Shield } from 'lucide-react';
+import { Mail, Lock, ArrowRight, Loader2, Shield, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -20,17 +21,19 @@ const Auth: React.FC = () => {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [notAdminError, setNotAdminError] = useState(false);
   
-  const { signIn, user } = useAuth();
+  const { signIn, user, isAdmin, isLoading: authLoading } = useAuth();
   const { language } = useLanguage();
   const { toast } = useToast();
   const navigate = useNavigate();
 
+  // Redirect if already authenticated as admin
   useEffect(() => {
-    if (user) {
-      navigate('/');
+    if (!authLoading && user && isAdmin) {
+      navigate('/admin');
     }
-  }, [user, navigate]);
+  }, [user, isAdmin, authLoading, navigate]);
 
   const texts = {
     uz: {
@@ -41,6 +44,9 @@ const Auth: React.FC = () => {
       adminOnly: 'Faqat adminlar uchun kirish',
       successLogin: 'Muvaffaqiyatli kirdingiz!',
       error: 'Xatolik yuz berdi',
+      notAdminWarning: 'Bu kirish faqat adminlar uchun. Agar siz mijoz bo\'lsangiz, quyidagi havoladan foydalaning.',
+      customerLogin: 'Mijoz sifatida kirish',
+      invalidCredentials: 'Email yoki parol noto\'g\'ri',
     },
     ru: {
       loginTitle: 'Вход для администратора',
@@ -50,6 +56,9 @@ const Auth: React.FC = () => {
       adminOnly: 'Только для администраторов',
       successLogin: 'Успешный вход!',
       error: 'Произошла ошибка',
+      notAdminWarning: 'Этот вход только для администраторов. Если вы клиент, используйте ссылку ниже.',
+      customerLogin: 'Войти как клиент',
+      invalidCredentials: 'Неверный email или пароль',
     },
     en: {
       loginTitle: 'Admin Login',
@@ -59,6 +68,9 @@ const Auth: React.FC = () => {
       adminOnly: 'Admin access only',
       successLogin: 'Successfully signed in!',
       error: 'An error occurred',
+      notAdminWarning: 'This login is for admins only. If you are a customer, please use the link below.',
+      customerLogin: 'Login as Customer',
+      invalidCredentials: 'Invalid email or password',
     },
   };
 
@@ -67,6 +79,7 @@ const Auth: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
+    setNotAdminError(false);
 
     const result = authSchema.safeParse({ email, password });
     if (!result.success) {
@@ -82,18 +95,28 @@ const Auth: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const { error } = await signIn(email, password);
+      const { error, notAdmin } = await signIn(email, password);
+      
+      if (notAdmin) {
+        setNotAdminError(true);
+        setIsLoading(false);
+        return;
+      }
+      
       if (error) {
+        const errorMessage = error.message.includes('Invalid login credentials') 
+          ? t.invalidCredentials 
+          : error.message;
         toast({
           variant: 'destructive',
           title: t.error,
-          description: error.message,
+          description: errorMessage,
         });
       } else {
         toast({
           title: t.successLogin,
         });
-        navigate('/');
+        navigate('/admin');
       }
     } catch (error) {
       toast({
@@ -137,6 +160,21 @@ const Auth: React.FC = () => {
               <Shield className="h-4 w-4 text-primary" />
               <span>{t.adminOnly}</span>
             </div>
+
+            {/* Not Admin Warning */}
+            {notAdminError && (
+              <Alert variant="destructive" className="mb-6">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription className="flex flex-col gap-3">
+                  <span>{t.notAdminWarning}</span>
+                  <Link to="/customer-auth">
+                    <Button variant="outline" size="sm" className="w-full">
+                      {t.customerLogin}
+                    </Button>
+                  </Link>
+                </AlertDescription>
+              </Alert>
+            )}
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -191,6 +229,13 @@ const Auth: React.FC = () => {
                 )}
               </Button>
             </form>
+
+            {/* Customer Login Link */}
+            <div className="mt-6 text-center text-sm text-muted-foreground">
+              <Link to="/customer-auth" className="text-primary hover:underline">
+                {t.customerLogin}
+              </Link>
+            </div>
           </div>
         </div>
 
