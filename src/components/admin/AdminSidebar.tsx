@@ -12,7 +12,12 @@ import {
   ShoppingCart,
   Settings,
   Globe,
-  Users
+  Users,
+  CreditCard,
+  FileText,
+  DollarSign,
+  BarChart3,
+  RotateCcw
 } from 'lucide-react';
 import { NavLink as RouterNavLink, useNavigate } from 'react-router-dom';
 import {
@@ -53,6 +58,14 @@ const warehouseMenuItems = [
   { title: 'Kirim (Stock IN)', url: '/admin/stock-in', icon: ArrowDownToLine },
   { title: 'Chiqim (Stock OUT)', url: '/admin/stock-out', icon: ArrowUpFromLine },
   { title: 'Inventar tarixi', url: '/admin/inventory', icon: History },
+  { title: 'Qaytarishlar', url: '/admin/returns', icon: RotateCcw },
+];
+
+const nasiyaMenuItems = [
+  { title: 'Nasiya Mijozlari', url: '/admin/nasiya/customers', icon: CreditCard },
+  { title: 'Shartnomalar', url: '/admin/nasiya/contracts', icon: FileText },
+  { title: "To'lovlar", url: '/admin/nasiya/payments', icon: DollarSign },
+  { title: 'Nasiya Analitika', url: '/admin/nasiya/analytics', icon: BarChart3 },
 ];
 
 export const AdminSidebar: React.FC = () => {
@@ -118,6 +131,35 @@ export const AdminSidebar: React.FC = () => {
           <SidebarGroupContent>
             <SidebarMenu>
               {warehouseMenuItems.map((item) => (
+                <SidebarMenuItem key={item.url}>
+                  <SidebarMenuButton asChild>
+                    <RouterNavLink
+                      to={item.url}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex items-center gap-3 rounded-lg px-3 py-2 transition-colors',
+                          isActive
+                            ? 'bg-primary/10 text-primary'
+                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                        )
+                      }
+                    >
+                      <item.icon className="h-4 w-4" />
+                      {!collapsed && <span>{item.title}</span>}
+                    </RouterNavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {/* Nasiya menyusi */}
+        <SidebarGroup>
+          <SidebarGroupLabel>Nasiya</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {nasiyaMenuItems.map((item) => (
                 <SidebarMenuItem key={item.url}>
                   <SidebarMenuButton asChild>
                     <RouterNavLink
