@@ -30,8 +30,9 @@ import {
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { Search, Plus, Eye, FileText, Calendar, DollarSign } from 'lucide-react';
+import { Search, Plus, Eye, FileText, Calendar, DollarSign, Ban } from 'lucide-react';
 import { format, addMonths } from 'date-fns';
+import ContractCancellationDialog from '@/components/admin/ContractCancellationDialog';
 
 interface Contract {
   id: string;
@@ -48,6 +49,10 @@ interface Contract {
   status: string;
   notes: string | null;
   created_at: string;
+  cancellation_reason?: string | null;
+  cancelled_by?: string | null;
+  cancelled_at?: string | null;
+  refundable_amount?: number;
   customer?: {
     full_name: string;
     phone: string;
@@ -69,6 +74,8 @@ const NasiyaContracts = () => {
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
   const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [contractToCancel, setContractToCancel] = useState<Contract | null>(null);
+  const [isCancellationDialogOpen, setIsCancellationDialogOpen] = useState(false);
 
   const [newContract, setNewContract] = useState({
     customer_id: '',
@@ -228,6 +235,8 @@ const NasiyaContracts = () => {
         return <Badge variant="secondary">Yopilgan</Badge>;
       case 'overdue':
         return <Badge variant="destructive">Muddati o'tgan</Badge>;
+      case 'cancelled':
+        return <Badge variant="destructive" className="bg-red-600 text-white">Bekor qilingan</Badge>;
       default:
         return <Badge>{status}</Badge>;
     }
@@ -320,6 +329,7 @@ const NasiyaContracts = () => {
                 <SelectItem value="active">Faol</SelectItem>
                 <SelectItem value="closed">Yopilgan</SelectItem>
                 <SelectItem value="overdue">Muddati o'tgan</SelectItem>
+                <SelectItem value="cancelled">Bekor qilingan</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -352,8 +362,18 @@ const NasiyaContracts = () => {
                 </TableRow>
               ) : (
                 contracts?.map((contract) => (
-                  <TableRow key={contract.id}>
-                    <TableCell className="font-mono">{contract.contract_number}</TableCell>
+                  <TableRow 
+                    key={contract.id} 
+                    className={contract.status === 'cancelled' ? 'bg-red-50/50 dark:bg-red-950/20 opacity-75' : ''}
+                  >
+                    <TableCell className="font-mono">
+                      {contract.contract_number}
+                      {contract.status === 'cancelled' && contract.cancelled_at && (
+                        <p className="text-xs text-red-600 mt-0.5">
+                          Bekor qilingan: {format(new Date(contract.cancelled_at), 'dd.MM.yy')}
+                        </p>
+                      )}
+                    </TableCell>
                     <TableCell>
                       <div>
                         <p className="font-medium">{contract.customer?.full_name}</p>
@@ -361,7 +381,7 @@ const NasiyaContracts = () => {
                       </div>
                     </TableCell>
                     <TableCell className="text-right">{formatPrice(Number(contract.total_amount))}</TableCell>
-                    <TableCell className="text-right font-medium text-red-600">
+                    <TableCell className={`text-right font-medium ${contract.status === 'cancelled' ? 'text-muted-foreground line-through' : 'text-red-600'}`}>
                       {formatPrice(Number(contract.remaining_amount))}
                     </TableCell>
                     <TableCell>
@@ -372,13 +392,29 @@ const NasiyaContracts = () => {
                     </TableCell>
                     <TableCell>{getStatusBadge(contract.status)}</TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleViewContract(contract)}
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleViewContract(contract)}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        {contract.status !== 'cancelled' && contract.status !== 'closed' && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => {
+                              setContractToCancel(contract);
+                              setIsCancellationDialogOpen(true);
+                            }}
+                            title="Shartnomani bekor qilish"
+                          >
+                            <Ban className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
@@ -589,6 +625,20 @@ const NasiyaContracts = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Contract Cancellation Dialog */}
+      <ContractCancellationDialog
+        contract={contractToCancel}
+        open={isCancellationDialogOpen}
+        onOpenChange={(open) => {
+          setIsCancellationDialogOpen(open);
+          if (!open) setContractToCancel(null);
+        }}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['nasiya-contracts'] });
+          queryClient.invalidateQueries({ queryKey: ['nasiya-customers'] });
+        }}
+      />
     </div>
   );
 };

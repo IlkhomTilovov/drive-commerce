@@ -428,6 +428,9 @@ export type Database = {
       }
       nasiya_contracts: {
         Row: {
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           contract_number: string
           created_at: string
           created_by: string | null
@@ -439,6 +442,7 @@ export type Database = {
           monthly_payment: number
           notes: string | null
           order_id: string | null
+          refundable_amount: number | null
           remaining_amount: number
           start_date: string
           status: string
@@ -446,6 +450,9 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           contract_number: string
           created_at?: string
           created_by?: string | null
@@ -457,6 +464,7 @@ export type Database = {
           monthly_payment: number
           notes?: string | null
           order_id?: string | null
+          refundable_amount?: number | null
           remaining_amount: number
           start_date?: string
           status?: string
@@ -464,6 +472,9 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           contract_number?: string
           created_at?: string
           created_by?: string | null
@@ -475,6 +486,7 @@ export type Database = {
           monthly_payment?: number
           notes?: string | null
           order_id?: string | null
+          refundable_amount?: number | null
           remaining_amount?: number
           start_date?: string
           status?: string
@@ -993,6 +1005,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cancel_nasiya_contract: {
+        Args: {
+          p_cancellation_reason: string
+          p_cancelled_by: string
+          p_contract_id: string
+        }
+        Returns: Json
+      }
       check_overdue_contracts: { Args: never; Returns: undefined }
       generate_contract_number: { Args: never; Returns: string }
       get_public_products: {
