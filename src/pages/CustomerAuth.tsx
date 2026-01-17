@@ -1,39 +1,46 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Mail, Lock, ArrowRight, Loader2, User, Phone, ArrowLeft, AlertTriangle, Eye, EyeOff } from 'lucide-react';
+import { Mail, Lock, ArrowRight, Loader2, User, Phone, ArrowLeft, AlertTriangle, Eye, EyeOff, CheckCircle, Clock, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { toast } from 'sonner';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { z } from 'zod';
 
 const loginSchema = z.object({
-  email: z.string().email('Email noto\'g\'ri'),
+  email: z.string().trim().email('Email noto\'g\'ri').max(255, 'Email juda uzun'),
   password: z.string().min(6, 'Parol kamida 6 ta belgi bo\'lishi kerak'),
 });
 
 const registerSchema = z.object({
-  email: z.string().email('Email noto\'g\'ri'),
+  email: z.string().trim().email('Email noto\'g\'ri').max(255, 'Email juda uzun'),
   password: z.string().min(6, 'Parol kamida 6 ta belgi bo\'lishi kerak'),
   confirmPassword: z.string().min(6, 'Parolni tasdiqlang'),
-  fullName: z.string().min(3, 'Ism kamida 3 ta harf bo\'lishi kerak'),
-  phone: z.string().min(9, 'Telefon raqami noto\'g\'ri'),
+  fullName: z.string().trim().min(3, 'Ism kamida 3 ta harf bo\'lishi kerak').max(100, 'Ism juda uzun'),
+  phone: z.string().trim().min(9, 'Telefon raqami noto\'g\'ri').max(20, 'Telefon raqami juda uzun'),
 }).refine((data) => data.password === data.confirmPassword, {
   message: 'Parollar mos kelmaydi',
   path: ['confirmPassword'],
 });
 
+// Message types for different alerts
+type MessageType = 'error' | 'success' | 'pending' | 'info';
+
+interface DisplayMessage {
+  type: MessageType;
+  title?: string;
+  text: string;
+}
+
 const CustomerAuth: React.FC = () => {
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [globalError, setGlobalError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [displayMessage, setDisplayMessage] = useState<DisplayMessage | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   
@@ -71,20 +78,22 @@ const CustomerAuth: React.FC = () => {
       loginBtn: 'Kirish',
       registerBtn: 'Ro\'yxatdan o\'tish',
       successLogin: 'Muvaffaqiyatli kirdingiz!',
-      successRegister: 'Ro\'yxatdan o\'tdingiz! Tizimga kirishingiz mumkin.',
       error: 'Xatolik yuz berdi',
       backToHome: 'Bosh sahifaga',
       alreadyHaveAccount: 'Akkauntingiz bormi?',
       noAccount: 'Akkauntingiz yo\'qmi?',
       customerPortal: 'Mijoz portali - shartnomalar va to\'lovlarni kuzating',
-      blockedAccount: 'Akkountingiz vaqtincha bloklangan',
-      pendingAccount: 'Akkountingiz hali admin tomonidan tasdiqlanmagan',
-      rejectedAccount: 'Akkountingiz rad etilgan',
-      invalidCredentials: 'Login yoki parol noto\'g\'ri',
-      phoneExists: 'Bu telefon raqami allaqachon ro\'yxatdan o\'tgan',
-      emailExists: 'Bu email allaqachon ro\'yxatdan o\'tgan',
-      passwordMismatch: 'Parollar mos kelmaydi',
-      registrationPending: 'Akkountingiz muvaffaqiyatli yaratildi. Admin tomonidan tasdiqlangandan so\'ng kirishingiz mumkin.',
+      // Status-specific messages
+      pendingTitle: 'Akkount tasdiqlash kutilmoqda',
+      pendingMessage: 'Akkountingiz hali admin tomonidan tasdiqlanmagan. Iltimos, kuting.',
+      rejectedTitle: 'Akkount rad etildi',
+      rejectedMessage: 'Akkountingiz rad etilgan. Admin bilan bog\'laning.',
+      blockedTitle: 'Akkount bloklangan',
+      blockedMessage: 'Akkountingiz vaqtincha bloklangan. Administrator bilan bog\'laning.',
+      registrationSuccessTitle: 'Akkount yaratildi!',
+      registrationSuccessMessage: 'Admin tasdiqlagandan so\'ng kirishingiz mumkin.',
+      alreadyPendingTitle: 'Allaqachon ro\'yxatdan o\'tgansiz',
+      alreadyPendingMessage: 'Akkountingiz admin tasdiqlashida. Iltimos, kuting.',
     },
     ru: {
       title: 'Личный кабинет',
@@ -98,20 +107,21 @@ const CustomerAuth: React.FC = () => {
       loginBtn: 'Войти',
       registerBtn: 'Зарегистрироваться',
       successLogin: 'Успешный вход!',
-      successRegister: 'Регистрация завершена! Теперь вы можете войти.',
       error: 'Произошла ошибка',
       backToHome: 'На главную',
       alreadyHaveAccount: 'Уже есть аккаунт?',
       noAccount: 'Нет аккаунта?',
       customerPortal: 'Личный кабинет - следите за договорами и платежами',
-      blockedAccount: 'Ваш аккаунт временно заблокирован',
-      pendingAccount: 'Ваш аккаунт ожидает подтверждения администратора',
-      rejectedAccount: 'Ваш аккаунт отклонен',
-      invalidCredentials: 'Неверный логин или пароль',
-      phoneExists: 'Этот номер телефона уже зарегистрирован',
-      emailExists: 'Этот email уже зарегистрирован',
-      passwordMismatch: 'Пароли не совпадают',
-      registrationPending: 'Ваш аккаунт успешно создан. Вы сможете войти после подтверждения администратором.',
+      pendingTitle: 'Ожидание подтверждения',
+      pendingMessage: 'Ваш аккаунт ожидает подтверждения администратора. Пожалуйста, подождите.',
+      rejectedTitle: 'Аккаунт отклонен',
+      rejectedMessage: 'Ваш аккаунт отклонен. Свяжитесь с администратором.',
+      blockedTitle: 'Аккаунт заблокирован',
+      blockedMessage: 'Ваш аккаунт временно заблокирован. Свяжитесь с администратором.',
+      registrationSuccessTitle: 'Аккаунт создан!',
+      registrationSuccessMessage: 'Вы сможете войти после подтверждения администратором.',
+      alreadyPendingTitle: 'Вы уже зарегистрированы',
+      alreadyPendingMessage: 'Ваш аккаунт ожидает подтверждения. Пожалуйста, подождите.',
     },
     en: {
       title: 'Personal Cabinet',
@@ -125,30 +135,37 @@ const CustomerAuth: React.FC = () => {
       loginBtn: 'Sign In',
       registerBtn: 'Sign Up',
       successLogin: 'Successfully signed in!',
-      successRegister: 'Registration complete! You can now sign in.',
       error: 'An error occurred',
       backToHome: 'Back to Home',
       alreadyHaveAccount: 'Already have an account?',
       noAccount: 'Don\'t have an account?',
       customerPortal: 'Customer portal - track your contracts and payments',
-      blockedAccount: 'Your account is temporarily blocked',
-      pendingAccount: 'Your account is awaiting admin approval',
-      rejectedAccount: 'Your account has been rejected',
-      invalidCredentials: 'Invalid email or password',
-      phoneExists: 'This phone number is already registered',
-      emailExists: 'This email is already registered',
-      passwordMismatch: 'Passwords do not match',
-      registrationPending: 'Your account was successfully created. You can log in after admin approval.',
+      pendingTitle: 'Awaiting Approval',
+      pendingMessage: 'Your account is awaiting admin approval. Please wait.',
+      rejectedTitle: 'Account Rejected',
+      rejectedMessage: 'Your account has been rejected. Please contact admin.',
+      blockedTitle: 'Account Blocked',
+      blockedMessage: 'Your account is temporarily blocked. Contact administrator.',
+      registrationSuccessTitle: 'Account Created!',
+      registrationSuccessMessage: 'You can log in after admin approval.',
+      alreadyPendingTitle: 'Already Registered',
+      alreadyPendingMessage: 'Your account is awaiting approval. Please wait.',
     },
   };
 
   const t = texts[language];
 
+  // Clear messages when switching tabs
+  const handleTabChange = (value: string) => {
+    setTab(value as 'login' | 'register');
+    setDisplayMessage(null);
+    setErrors({});
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
-    setGlobalError(null);
-    setSuccessMessage(null);
+    setDisplayMessage(null);
 
     const result = loginSchema.safeParse({ email: loginEmail, password: loginPassword });
     if (!result.success) {
@@ -163,25 +180,40 @@ const CustomerAuth: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const { error, blocked, pending, rejected } = await signIn(loginEmail, loginPassword);
+      const { error, blocked, pending, rejected } = await signIn(loginEmail.trim(), loginPassword);
       if (error) {
-        if (blocked) {
-          setGlobalError(t.blockedAccount);
-        } else if (pending) {
-          setGlobalError(t.pendingAccount);
+        if (pending) {
+          setDisplayMessage({
+            type: 'pending',
+            title: t.pendingTitle,
+            text: t.pendingMessage
+          });
         } else if (rejected) {
-          setGlobalError(t.rejectedAccount);
+          setDisplayMessage({
+            type: 'error',
+            title: t.rejectedTitle,
+            text: t.rejectedMessage
+          });
+        } else if (blocked) {
+          setDisplayMessage({
+            type: 'error',
+            title: t.blockedTitle,
+            text: t.blockedMessage
+          });
         } else {
-          setGlobalError(error.message);
+          setDisplayMessage({
+            type: 'error',
+            text: error.message
+          });
         }
-        toast.error(error.message);
       } else {
-        toast.success(t.successLogin);
         navigate('/cabinet');
       }
     } catch (error) {
-      setGlobalError(t.error);
-      toast.error(t.error);
+      setDisplayMessage({
+        type: 'error',
+        text: t.error
+      });
     } finally {
       setIsLoading(false);
     }
@@ -190,8 +222,7 @@ const CustomerAuth: React.FC = () => {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
-    setGlobalError(null);
-    setSuccessMessage(null);
+    setDisplayMessage(null);
 
     const result = registerSchema.safeParse({
       email: regEmail,
@@ -213,29 +244,82 @@ const CustomerAuth: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const { error, pendingApproval } = await signUp(regEmail, regPassword, regFullName, regPhone);
-      if (error) {
-        setGlobalError(error.message);
-        toast.error(error.message);
-      } else {
-        // Show pending approval message instead of switching to login
-        if (pendingApproval) {
-          setSuccessMessage(t.registrationPending);
-          toast.success(t.registrationPending);
-        }
-        // Clear registration form
+      const { error, status, message } = await signUp(regEmail, regPassword, regFullName, regPhone);
+      
+      if (status === 'success') {
+        // CASE A: New account created successfully
+        setDisplayMessage({
+          type: 'success',
+          title: t.registrationSuccessTitle,
+          text: message || t.registrationSuccessMessage
+        });
+        // Clear form
         setRegEmail('');
         setRegPassword('');
         setRegConfirmPassword('');
         setRegFullName('');
         setRegPhone('');
+      } else if (status === 'pending_exists') {
+        // CASE B: Already registered with pending status
+        setDisplayMessage({
+          type: 'pending',
+          title: t.alreadyPendingTitle,
+          text: message || t.alreadyPendingMessage
+        });
+      } else if (error) {
+        // CASE C, D: Active/Rejected exists or other error
+        setDisplayMessage({
+          type: 'error',
+          text: error.message
+        });
       }
     } catch (error) {
-      setGlobalError(t.error);
-      toast.error(t.error);
+      setDisplayMessage({
+        type: 'error',
+        text: t.error
+      });
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // Render appropriate alert based on message type
+  const renderAlert = () => {
+    if (!displayMessage) return null;
+
+    const getAlertStyles = () => {
+      switch (displayMessage.type) {
+        case 'success':
+          return 'border-green-500 bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200';
+        case 'pending':
+          return 'border-amber-500 bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200';
+        case 'error':
+          return 'border-destructive bg-destructive/10 text-destructive';
+        default:
+          return 'border-blue-500 bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200';
+      }
+    };
+
+    const getIcon = () => {
+      switch (displayMessage.type) {
+        case 'success':
+          return <CheckCircle className="h-4 w-4" />;
+        case 'pending':
+          return <Clock className="h-4 w-4" />;
+        case 'error':
+          return <XCircle className="h-4 w-4" />;
+        default:
+          return <AlertTriangle className="h-4 w-4" />;
+      }
+    };
+
+    return (
+      <Alert className={`mb-4 ${getAlertStyles()}`}>
+        {getIcon()}
+        {displayMessage.title && <AlertTitle>{displayMessage.title}</AlertTitle>}
+        <AlertDescription>{displayMessage.text}</AlertDescription>
+      </Alert>
+    );
   };
 
   return (
@@ -271,28 +355,11 @@ const CustomerAuth: React.FC = () => {
             <h1 className="mb-2 font-display text-3xl font-bold">{t.title}</h1>
             <p className="mb-6 text-muted-foreground">{t.customerPortal}</p>
 
-            {/* Global Error Alert */}
-            {globalError && (
-              <Alert variant="destructive" className="mb-4">
-                <AlertTriangle className="h-4 w-4" />
-                <AlertDescription>{globalError}</AlertDescription>
-              </Alert>
-            )}
-
-            {/* Success Message Alert */}
-            {successMessage && (
-              <Alert className="mb-4 border-green-500 bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200">
-                <AlertDescription className="flex items-center gap-2">
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  {successMessage}
-                </AlertDescription>
-              </Alert>
-            )}
+            {/* Single Alert - Only ONE message shown at a time */}
+            {renderAlert()}
 
             {/* Tabs */}
-            <Tabs value={tab} onValueChange={(v) => { setTab(v as 'login' | 'register'); setGlobalError(null); setSuccessMessage(null); setErrors({}); }}>
+            <Tabs value={tab} onValueChange={handleTabChange}>
               <TabsList className="grid w-full grid-cols-2 mb-6">
                 <TabsTrigger value="login">{t.login}</TabsTrigger>
                 <TabsTrigger value="register">{t.register}</TabsTrigger>
@@ -355,7 +422,7 @@ const CustomerAuth: React.FC = () => {
 
                   <p className="text-center text-sm text-muted-foreground">
                     {t.noAccount}{' '}
-                    <button type="button" onClick={() => setTab('register')} className="text-primary hover:underline">
+                    <button type="button" onClick={() => handleTabChange('register')} className="text-primary hover:underline">
                       {t.register}
                     </button>
                   </p>
@@ -477,7 +544,7 @@ const CustomerAuth: React.FC = () => {
 
                   <p className="text-center text-sm text-muted-foreground">
                     {t.alreadyHaveAccount}{' '}
-                    <button type="button" onClick={() => setTab('login')} className="text-primary hover:underline">
+                    <button type="button" onClick={() => handleTabChange('login')} className="text-primary hover:underline">
                       {t.login}
                     </button>
                   </p>

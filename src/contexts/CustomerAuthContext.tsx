@@ -6,6 +6,7 @@ interface CustomerProfile {
   id: string;
   full_name: string;
   phone: string;
+  email?: string;
   city?: string;
   address?: string;
   passport_series?: string;
@@ -16,14 +17,31 @@ interface CustomerProfile {
   status: string;
 }
 
+// Registration result types
+type RegistrationStatus = 'success' | 'pending_exists' | 'active_exists' | 'rejected_exists' | 'error';
+
+interface SignUpResult {
+  error: Error | null;
+  pendingApproval?: boolean;
+  status?: RegistrationStatus;
+  message?: string;
+}
+
+interface SignInResult {
+  error: Error | null;
+  blocked?: boolean;
+  pending?: boolean;
+  rejected?: boolean;
+}
+
 interface CustomerAuthContextType {
   user: User | null;
   session: Session | null;
   customer: CustomerProfile | null;
   isLoading: boolean;
   isBlocked: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null; blocked?: boolean; pending?: boolean; rejected?: boolean }>;
-  signUp: (email: string, password: string, fullName: string, phone: string) => Promise<{ error: Error | null; pendingApproval?: boolean }>;
+  signIn: (email: string, password: string) => Promise<SignInResult>;
+  signUp: (email: string, password: string, fullName: string, phone: string) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
   refreshCustomer: () => Promise<void>;
 }
@@ -99,7 +117,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     return () => subscription.unsubscribe();
   }, []);
 
-  const signIn = async (email: string, password: string): Promise<{ error: Error | null; blocked?: boolean; pending?: boolean; rejected?: boolean }> => {
+  const signIn = async (email: string, password: string): Promise<SignInResult> => {
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
@@ -164,29 +182,86 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     }
   };
 
-  const signUp = async (email: string, password: string, fullName: string, phone: string): Promise<{ error: Error | null; pendingApproval?: boolean }> => {
+  const signUp = async (email: string, password: string, fullName: string, phone: string): Promise<SignUpResult> => {
     try {
-      // Check if phone number already exists
-      const { data: existingCustomer } = await supabase
+      // STEP 1: Check if email already exists in customers table
+      const { data: existingByEmail } = await supabase
         .from('customers')
-        .select('id, status')
-        .eq('phone', phone)
+        .select('id, status, email')
+        .eq('email', email.toLowerCase().trim())
         .maybeSingle();
 
-      if (existingCustomer) {
-        if (existingCustomer.status === 'pending') {
-          return { error: new Error('Bu telefon raqami ro\'yxatdan o\'tgan va admin tasdiqlashini kutmoqda') };
+      if (existingByEmail) {
+        // CASE B: Email exists AND status = pending
+        if (existingByEmail.status === 'pending') {
+          return { 
+            error: null, 
+            pendingApproval: true,
+            status: 'pending_exists',
+            message: 'Siz allaqachon ro\'yxatdan o\'tgansiz. Akkountingiz admin tasdiqlashida.'
+          };
         }
-        if (existingCustomer.status === 'rejected') {
-          return { error: new Error('Bu telefon raqami bilan ro\'yxatdan o\'tish rad etilgan. Admin bilan bog\'laning.') };
+        // CASE C: Email exists AND status = active
+        if (existingByEmail.status === 'active') {
+          return { 
+            error: new Error('Bu email allaqachon ro\'yxatdan o\'tgan. Iltimos, tizimga kiring.'),
+            status: 'active_exists'
+          };
         }
-        return { error: new Error('Bu telefon raqami allaqachon ro\'yxatdan o\'tgan') };
+        // CASE D: Email exists AND status = rejected
+        if (existingByEmail.status === 'rejected') {
+          return { 
+            error: new Error('Akkountingiz rad etilgan. Admin bilan bog\'laning.'),
+            status: 'rejected_exists'
+          };
+        }
+        // Status = blocked
+        return { 
+          error: new Error('Bu email bilan ro\'yxatdan o\'tish bloklangan. Admin bilan bog\'laning.'),
+          status: 'error'
+        };
       }
 
+      // STEP 2: Check if phone already exists
+      const { data: existingByPhone } = await supabase
+        .from('customers')
+        .select('id, status, phone')
+        .eq('phone', phone.trim())
+        .maybeSingle();
+
+      if (existingByPhone) {
+        // Same logic for phone
+        if (existingByPhone.status === 'pending') {
+          return { 
+            error: null, 
+            pendingApproval: true,
+            status: 'pending_exists',
+            message: 'Bu telefon raqami allaqachon ro\'yxatdan o\'tgan va admin tasdiqlashini kutmoqda.'
+          };
+        }
+        if (existingByPhone.status === 'active') {
+          return { 
+            error: new Error('Bu telefon raqami allaqachon ro\'yxatdan o\'tgan. Iltimos, tizimga kiring.'),
+            status: 'active_exists'
+          };
+        }
+        if (existingByPhone.status === 'rejected') {
+          return { 
+            error: new Error('Bu telefon raqami bilan ro\'yxatdan o\'tish rad etilgan. Admin bilan bog\'laning.'),
+            status: 'rejected_exists'
+          };
+        }
+        return { 
+          error: new Error('Bu telefon raqami bilan ro\'yxatdan o\'tish bloklangan.'),
+          status: 'error'
+        };
+      }
+
+      // STEP 3: Create Supabase Auth user
       const redirectUrl = `${window.location.origin}/cabinet`;
       
       const { data, error } = await supabase.auth.signUp({
-        email,
+        email: email.toLowerCase().trim(),
         password,
         options: {
           emailRedirectTo: redirectUrl,
@@ -194,20 +269,26 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       });
 
       if (error) {
+        // Handle Supabase Auth specific errors
         if (error.message.includes('User already registered')) {
-          return { error: new Error('Bu email allaqachon ro\'yxatdan o\'tgan') };
+          // User exists in auth but not in customers table - edge case
+          return { 
+            error: new Error('Bu email allaqachon ro\'yxatdan o\'tgan. Iltimos, tizimga kiring.'),
+            status: 'active_exists'
+          };
         }
-        return { error };
+        return { error, status: 'error' };
       }
 
-      // Create customer profile with status = "pending" (awaiting admin approval)
+      // STEP 4: Create customer profile with status = "pending"
       if (data.user) {
         const { error: customerError } = await supabase
           .from('customers')
           .insert({
             user_id: data.user.id,
-            full_name: fullName,
-            phone,
+            full_name: fullName.trim(),
+            phone: phone.trim(),
+            email: email.toLowerCase().trim(),
             status: 'pending', // IMPORTANT: Set to pending for admin approval
             total_debt: 0,
             total_paid: 0,
@@ -216,16 +297,27 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
 
         if (customerError) {
           console.error('Error creating customer profile:', customerError);
-          return { error: new Error('Profil yaratishda xatolik yuz berdi') };
+          // If customer insert fails, we should still not let user login
+          await supabase.auth.signOut();
+          return { 
+            error: new Error('Profil yaratishda xatolik yuz berdi. Iltimos, qayta urinib ko\'ring.'),
+            status: 'error'
+          };
         }
 
-        // Sign out immediately - user cannot login until approved
+        // STEP 5: Sign out immediately - user cannot login until approved
         await supabase.auth.signOut();
       }
 
-      return { error: null, pendingApproval: true };
+      // CASE A: Success - new account created with pending status
+      return { 
+        error: null, 
+        pendingApproval: true,
+        status: 'success',
+        message: 'Akkount yaratildi. Admin tasdiqlagandan so\'ng kirishingiz mumkin.'
+      };
     } catch (error) {
-      return { error: error as Error };
+      return { error: error as Error, status: 'error' };
     }
   };
 
