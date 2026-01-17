@@ -69,9 +69,12 @@ const App = () => (
                     <Routes>
                       {/* Public Routes */}
                       <Route path="/" element={<Index />} />
-                      <Route path="/auth" element={<Auth />} />
                       
-                      {/* Customer Auth & Cabinet */}
+                      {/* Admin Login - Separate route for admins ONLY */}
+                      <Route path="/auth" element={<Auth />} />
+                      <Route path="/admin/login" element={<Auth />} />
+                      
+                      {/* Customer Auth & Cabinet - Separate from Admin */}
                       <Route path="/customer-auth" element={<CustomerAuth />} />
                       <Route path="/cabinet" element={<CustomerCabinet />} />
                       
