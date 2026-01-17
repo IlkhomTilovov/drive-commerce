@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Mail, Lock, ArrowRight, Loader2, User, Phone, ArrowLeft } from 'lucide-react';
+import { Mail, Lock, ArrowRight, Loader2, User, Phone, ArrowLeft, AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
 import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -19,14 +20,21 @@ const loginSchema = z.object({
 const registerSchema = z.object({
   email: z.string().email('Email noto\'g\'ri'),
   password: z.string().min(6, 'Parol kamida 6 ta belgi bo\'lishi kerak'),
+  confirmPassword: z.string().min(6, 'Parolni tasdiqlang'),
   fullName: z.string().min(3, 'Ism kamida 3 ta harf bo\'lishi kerak'),
   phone: z.string().min(9, 'Telefon raqami noto\'g\'ri'),
+}).refine((data) => data.password === data.confirmPassword, {
+  message: 'Parollar mos kelmaydi',
+  path: ['confirmPassword'],
 });
 
 const CustomerAuth: React.FC = () => {
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [globalError, setGlobalError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   
   // Login form
   const [loginEmail, setLoginEmail] = useState('');
@@ -35,18 +43,19 @@ const CustomerAuth: React.FC = () => {
   // Register form
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [regFullName, setRegFullName] = useState('');
   const [regPhone, setRegPhone] = useState('');
   
-  const { signIn, signUp, user, customer } = useCustomerAuth();
+  const { signIn, signUp, user, customer, isBlocked } = useCustomerAuth();
   const { language } = useLanguage();
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (user && customer) {
+    if (user && customer && !isBlocked) {
       navigate('/cabinet');
     }
-  }, [user, customer, navigate]);
+  }, [user, customer, isBlocked, navigate]);
 
   const texts = {
     uz: {
@@ -55,17 +64,23 @@ const CustomerAuth: React.FC = () => {
       register: 'Ro\'yxatdan o\'tish',
       email: 'Email',
       password: 'Parol',
+      confirmPassword: 'Parolni tasdiqlang',
       fullName: 'To\'liq ism',
       phone: 'Telefon',
       loginBtn: 'Kirish',
       registerBtn: 'Ro\'yxatdan o\'tish',
       successLogin: 'Muvaffaqiyatli kirdingiz!',
-      successRegister: 'Ro\'yxatdan o\'tdingiz! Emailingizni tasdiqlang.',
+      successRegister: 'Ro\'yxatdan o\'tdingiz! Tizimga kirishingiz mumkin.',
       error: 'Xatolik yuz berdi',
       backToHome: 'Bosh sahifaga',
       alreadyHaveAccount: 'Akkauntingiz bormi?',
       noAccount: 'Akkauntingiz yo\'qmi?',
       customerPortal: 'Mijoz portali - shartnomalar va to\'lovlarni kuzating',
+      blockedAccount: 'Akkountingiz vaqtincha bloklangan',
+      invalidCredentials: 'Login yoki parol noto\'g\'ri',
+      phoneExists: 'Bu telefon raqami allaqachon ro\'yxatdan o\'tgan',
+      emailExists: 'Bu email allaqachon ro\'yxatdan o\'tgan',
+      passwordMismatch: 'Parollar mos kelmaydi',
     },
     ru: {
       title: 'Личный кабинет',
@@ -73,17 +88,23 @@ const CustomerAuth: React.FC = () => {
       register: 'Регистрация',
       email: 'Email',
       password: 'Пароль',
+      confirmPassword: 'Подтвердите пароль',
       fullName: 'Полное имя',
       phone: 'Телефон',
       loginBtn: 'Войти',
       registerBtn: 'Зарегистрироваться',
       successLogin: 'Успешный вход!',
-      successRegister: 'Регистрация завершена! Подтвердите email.',
+      successRegister: 'Регистрация завершена! Теперь вы можете войти.',
       error: 'Произошла ошибка',
       backToHome: 'На главную',
       alreadyHaveAccount: 'Уже есть аккаунт?',
       noAccount: 'Нет аккаунта?',
       customerPortal: 'Личный кабинет - следите за договорами и платежами',
+      blockedAccount: 'Ваш аккаунт временно заблокирован',
+      invalidCredentials: 'Неверный логин или пароль',
+      phoneExists: 'Этот номер телефона уже зарегистрирован',
+      emailExists: 'Этот email уже зарегистрирован',
+      passwordMismatch: 'Пароли не совпадают',
     },
     en: {
       title: 'Personal Cabinet',
@@ -91,17 +112,23 @@ const CustomerAuth: React.FC = () => {
       register: 'Register',
       email: 'Email',
       password: 'Password',
+      confirmPassword: 'Confirm Password',
       fullName: 'Full Name',
       phone: 'Phone',
       loginBtn: 'Sign In',
       registerBtn: 'Sign Up',
       successLogin: 'Successfully signed in!',
-      successRegister: 'Registration complete! Please confirm your email.',
+      successRegister: 'Registration complete! You can now sign in.',
       error: 'An error occurred',
       backToHome: 'Back to Home',
       alreadyHaveAccount: 'Already have an account?',
       noAccount: 'Don\'t have an account?',
       customerPortal: 'Customer portal - track your contracts and payments',
+      blockedAccount: 'Your account is temporarily blocked',
+      invalidCredentials: 'Invalid email or password',
+      phoneExists: 'This phone number is already registered',
+      emailExists: 'This email is already registered',
+      passwordMismatch: 'Passwords do not match',
     },
   };
 
@@ -110,6 +137,7 @@ const CustomerAuth: React.FC = () => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
+    setGlobalError(null);
 
     const result = loginSchema.safeParse({ email: loginEmail, password: loginPassword });
     if (!result.success) {
@@ -124,14 +152,20 @@ const CustomerAuth: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const { error } = await signIn(loginEmail, loginPassword);
+      const { error, blocked } = await signIn(loginEmail, loginPassword);
       if (error) {
+        if (blocked) {
+          setGlobalError(t.blockedAccount);
+        } else {
+          setGlobalError(error.message);
+        }
         toast.error(error.message);
       } else {
         toast.success(t.successLogin);
         navigate('/cabinet');
       }
     } catch (error) {
+      setGlobalError(t.error);
       toast.error(t.error);
     } finally {
       setIsLoading(false);
@@ -141,10 +175,12 @@ const CustomerAuth: React.FC = () => {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
+    setGlobalError(null);
 
     const result = registerSchema.safeParse({
       email: regEmail,
       password: regPassword,
+      confirmPassword: regConfirmPassword,
       fullName: regFullName,
       phone: regPhone,
     });
@@ -163,12 +199,20 @@ const CustomerAuth: React.FC = () => {
     try {
       const { error } = await signUp(regEmail, regPassword, regFullName, regPhone);
       if (error) {
+        setGlobalError(error.message);
         toast.error(error.message);
       } else {
         toast.success(t.successRegister);
         setTab('login');
+        // Clear registration form
+        setRegEmail('');
+        setRegPassword('');
+        setRegConfirmPassword('');
+        setRegFullName('');
+        setRegPhone('');
       }
     } catch (error) {
+      setGlobalError(t.error);
       toast.error(t.error);
     } finally {
       setIsLoading(false);
@@ -208,8 +252,16 @@ const CustomerAuth: React.FC = () => {
             <h1 className="mb-2 font-display text-3xl font-bold">{t.title}</h1>
             <p className="mb-6 text-muted-foreground">{t.customerPortal}</p>
 
+            {/* Global Error Alert */}
+            {globalError && (
+              <Alert variant="destructive" className="mb-4">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertDescription>{globalError}</AlertDescription>
+              </Alert>
+            )}
+
             {/* Tabs */}
-            <Tabs value={tab} onValueChange={(v) => setTab(v as 'login' | 'register')}>
+            <Tabs value={tab} onValueChange={(v) => { setTab(v as 'login' | 'register'); setGlobalError(null); setErrors({}); }}>
               <TabsList className="grid w-full grid-cols-2 mb-6">
                 <TabsTrigger value="login">{t.login}</TabsTrigger>
                 <TabsTrigger value="register">{t.register}</TabsTrigger>
@@ -229,6 +281,7 @@ const CustomerAuth: React.FC = () => {
                         onChange={(e) => setLoginEmail(e.target.value)}
                         className="pl-10"
                         placeholder="email@example.com"
+                        disabled={isLoading}
                       />
                     </div>
                     {errors.email && <p className="text-sm text-destructive">{errors.email}</p>}
@@ -240,12 +293,20 @@ const CustomerAuth: React.FC = () => {
                       <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
                         id="login-password"
-                        type="password"
+                        type={showPassword ? 'text' : 'password'}
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
-                        className="pl-10"
+                        className="pl-10 pr-10"
                         placeholder="••••••••"
+                        disabled={isLoading}
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
                     </div>
                     {errors.password && <p className="text-sm text-destructive">{errors.password}</p>}
                   </div>
@@ -274,7 +335,7 @@ const CustomerAuth: React.FC = () => {
               <TabsContent value="register">
                 <form onSubmit={handleRegister} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="reg-fullname">{t.fullName}</Label>
+                    <Label htmlFor="reg-fullname">{t.fullName} *</Label>
                     <div className="relative">
                       <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
@@ -284,13 +345,14 @@ const CustomerAuth: React.FC = () => {
                         onChange={(e) => setRegFullName(e.target.value)}
                         className="pl-10"
                         placeholder="Ism Familiya"
+                        disabled={isLoading}
                       />
                     </div>
                     {errors.fullName && <p className="text-sm text-destructive">{errors.fullName}</p>}
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="reg-phone">{t.phone}</Label>
+                    <Label htmlFor="reg-phone">{t.phone} *</Label>
                     <div className="relative">
                       <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
@@ -300,13 +362,14 @@ const CustomerAuth: React.FC = () => {
                         onChange={(e) => setRegPhone(e.target.value)}
                         className="pl-10"
                         placeholder="+998 90 123 45 67"
+                        disabled={isLoading}
                       />
                     </div>
                     {errors.phone && <p className="text-sm text-destructive">{errors.phone}</p>}
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="reg-email">{t.email}</Label>
+                    <Label htmlFor="reg-email">{t.email} *</Label>
                     <div className="relative">
                       <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
@@ -316,25 +379,58 @@ const CustomerAuth: React.FC = () => {
                         onChange={(e) => setRegEmail(e.target.value)}
                         className="pl-10"
                         placeholder="email@example.com"
+                        disabled={isLoading}
                       />
                     </div>
                     {errors.email && <p className="text-sm text-destructive">{errors.email}</p>}
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="reg-password">{t.password}</Label>
+                    <Label htmlFor="reg-password">{t.password} *</Label>
                     <div className="relative">
                       <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
                         id="reg-password"
-                        type="password"
+                        type={showPassword ? 'text' : 'password'}
                         value={regPassword}
                         onChange={(e) => setRegPassword(e.target.value)}
-                        className="pl-10"
+                        className="pl-10 pr-10"
                         placeholder="••••••••"
+                        disabled={isLoading}
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
                     </div>
                     {errors.password && <p className="text-sm text-destructive">{errors.password}</p>}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="reg-confirm-password">{t.confirmPassword} *</Label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input
+                        id="reg-confirm-password"
+                        type={showConfirmPassword ? 'text' : 'password'}
+                        value={regConfirmPassword}
+                        onChange={(e) => setRegConfirmPassword(e.target.value)}
+                        className="pl-10 pr-10"
+                        placeholder="••••••••"
+                        disabled={isLoading}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    {errors.confirmPassword && <p className="text-sm text-destructive">{errors.confirmPassword}</p>}
                   </div>
 
                   <Button type="submit" className="w-full gap-2 bg-gradient-primary" disabled={isLoading}>

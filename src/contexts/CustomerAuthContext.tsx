@@ -13,6 +13,7 @@ interface CustomerProfile {
   total_debt: number;
   total_paid: number;
   remaining_debt: number;
+  status: string;
 }
 
 interface CustomerAuthContextType {
@@ -20,7 +21,8 @@ interface CustomerAuthContextType {
   session: Session | null;
   customer: CustomerProfile | null;
   isLoading: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  isBlocked: boolean;
+  signIn: (email: string, password: string) => Promise<{ error: Error | null; blocked?: boolean }>;
   signUp: (email: string, password: string, fullName: string, phone: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
   refreshCustomer: () => Promise<void>;
@@ -33,8 +35,9 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
   const [session, setSession] = useState<Session | null>(null);
   const [customer, setCustomer] = useState<CustomerProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isBlocked, setIsBlocked] = useState(false);
 
-  const fetchCustomerProfile = async (userId: string) => {
+  const fetchCustomerProfile = async (userId: string): Promise<CustomerProfile | null> => {
     try {
       const { data, error } = await supabase
         .from('customers')
@@ -46,6 +49,16 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         console.error('Error fetching customer profile:', error);
         return null;
       }
+      
+      if (data) {
+        // Check if account is blocked
+        if (data.status === 'blocked' || data.status === 'inactive') {
+          setIsBlocked(true);
+          return null;
+        }
+        setIsBlocked(false);
+      }
+      
       return data;
     } catch (error) {
       console.error('Error fetching customer profile:', error);
@@ -67,6 +80,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
           }, 0);
         } else {
           setCustomer(null);
+          setIsBlocked(false);
         }
       }
     );
@@ -85,52 +99,115 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     return () => subscription.unsubscribe();
   }, []);
 
-  const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    return { error };
+  const signIn = async (email: string, password: string): Promise<{ error: Error | null; blocked?: boolean }> => {
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error) {
+        // Provide user-friendly error messages
+        if (error.message.includes('Invalid login credentials')) {
+          return { error: new Error('Login yoki parol noto\'g\'ri') };
+        }
+        if (error.message.includes('Email not confirmed')) {
+          return { error: new Error('Emailingiz tasdiqlanmagan. Emailingizni tekshiring.') };
+        }
+        return { error };
+      }
+
+      // Check if customer profile exists and is not blocked
+      if (data.user) {
+        const profile = await fetchCustomerProfile(data.user.id);
+        
+        if (!profile) {
+          // Check if account is blocked
+          const { data: customerData } = await supabase
+            .from('customers')
+            .select('status')
+            .eq('user_id', data.user.id)
+            .maybeSingle();
+
+          if (customerData?.status === 'blocked' || customerData?.status === 'inactive') {
+            // Sign out the user since they're blocked
+            await supabase.auth.signOut();
+            return { 
+              error: new Error('Akkountingiz vaqtincha bloklangan. Administrator bilan bog\'laning.'), 
+              blocked: true 
+            };
+          }
+        }
+        
+        setCustomer(profile);
+      }
+
+      return { error: null };
+    } catch (error) {
+      return { error: error as Error };
+    }
   };
 
-  const signUp = async (email: string, password: string, fullName: string, phone: string) => {
-    const redirectUrl = `${window.location.origin}/cabinet`;
-    
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        emailRedirectTo: redirectUrl,
-      },
-    });
-
-    if (error) {
-      return { error };
-    }
-
-    // Create customer profile
-    if (data.user) {
-      const { error: customerError } = await supabase
+  const signUp = async (email: string, password: string, fullName: string, phone: string): Promise<{ error: Error | null }> => {
+    try {
+      // Check if phone number already exists
+      const { data: existingCustomer } = await supabase
         .from('customers')
-        .insert({
-          user_id: data.user.id,
-          full_name: fullName,
-          phone,
-          status: 'active',
-        });
+        .select('id')
+        .eq('phone', phone)
+        .maybeSingle();
 
-      if (customerError) {
-        console.error('Error creating customer profile:', customerError);
-        return { error: new Error('Profil yaratishda xatolik') };
+      if (existingCustomer) {
+        return { error: new Error('Bu telefon raqami allaqachon ro\'yxatdan o\'tgan') };
       }
-    }
 
-    return { error: null };
+      const redirectUrl = `${window.location.origin}/cabinet`;
+      
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: redirectUrl,
+        },
+      });
+
+      if (error) {
+        if (error.message.includes('User already registered')) {
+          return { error: new Error('Bu email allaqachon ro\'yxatdan o\'tgan') };
+        }
+        return { error };
+      }
+
+      // Create customer profile
+      if (data.user) {
+        const { error: customerError } = await supabase
+          .from('customers')
+          .insert({
+            user_id: data.user.id,
+            full_name: fullName,
+            phone,
+            status: 'active',
+            total_debt: 0,
+            total_paid: 0,
+            remaining_debt: 0,
+          });
+
+        if (customerError) {
+          console.error('Error creating customer profile:', customerError);
+          return { error: new Error('Profil yaratishda xatolik yuz berdi') };
+        }
+      }
+
+      return { error: null };
+    } catch (error) {
+      return { error: error as Error };
+    }
   };
 
   const signOut = async () => {
     await supabase.auth.signOut();
     setCustomer(null);
+    setIsBlocked(false);
   };
 
   const refreshCustomer = async () => {
@@ -146,6 +223,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       session,
       customer,
       isLoading,
+      isBlocked,
       signIn,
       signUp,
       signOut,
