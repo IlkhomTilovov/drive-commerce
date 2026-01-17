@@ -54,8 +54,10 @@ import {
   History,
   Briefcase,
   Shield,
-  RotateCcw
+  RotateCcw,
+  Ban
 } from 'lucide-react';
+import ContractCancellationDialog from './ContractCancellationDialog';
 
 interface Customer {
   id: string;
@@ -103,6 +105,11 @@ interface Contract {
   status: string;
   created_at: string;
   notes: string | null;
+  order_id?: string | null;
+  cancellation_reason?: string | null;
+  cancelled_by?: string | null;
+  cancelled_at?: string | null;
+  refundable_amount?: number;
 }
 
 interface Payment {
@@ -145,6 +152,8 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
   const [isCreateContractOpen, setIsCreateContractOpen] = useState(false);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
+  const [contractToCancel, setContractToCancel] = useState<Contract | null>(null);
+  const [isCancellationDialogOpen, setIsCancellationDialogOpen] = useState(false);
   
   // Payment form state
   const [paymentContractId, setPaymentContractId] = useState('');
@@ -456,6 +465,8 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
         return <Badge variant="default" className="bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">Yopilgan</Badge>;
       case 'overdue':
         return <Badge variant="destructive">Muddati o'tgan</Badge>;
+      case 'cancelled':
+        return <Badge variant="destructive" className="bg-red-600 text-white">Bekor qilingan</Badge>;
       default:
         return <Badge variant="outline">{status}</Badge>;
     }
@@ -788,29 +799,57 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                         <TableHead className="text-right">Oylik</TableHead>
                         <TableHead className="text-right">Qoldiq</TableHead>
                         <TableHead>Holat</TableHead>
-                        <TableHead></TableHead>
+                        <TableHead className="text-right">Amallar</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {contracts.map((contract) => (
-                        <TableRow key={contract.id}>
-                          <TableCell className="font-medium">{contract.contract_number}</TableCell>
+                        <TableRow 
+                          key={contract.id} 
+                          className={contract.status === 'cancelled' ? 'bg-red-50/50 dark:bg-red-950/20 opacity-75' : ''}
+                        >
+                          <TableCell className="font-medium">
+                            {contract.contract_number}
+                            {contract.status === 'cancelled' && contract.cancelled_at && (
+                              <p className="text-xs text-red-600 mt-0.5">
+                                Bekor qilingan: {format(new Date(contract.cancelled_at), 'dd.MM.yyyy')}
+                              </p>
+                            )}
+                          </TableCell>
                           <TableCell>{format(new Date(contract.start_date), 'dd.MM.yyyy')}</TableCell>
                           <TableCell>{contract.duration_months} oy</TableCell>
                           <TableCell className="text-right">{formatPrice(Number(contract.total_amount))}</TableCell>
-                          <TableCell className="text-right">{formatPrice(Number(contract.monthly_payment))}</TableCell>
-                          <TableCell className="text-right text-red-600">
+                          <TableCell className="text-right">
+                            {contract.status === 'cancelled' ? '-' : formatPrice(Number(contract.monthly_payment))}
+                          </TableCell>
+                          <TableCell className={`text-right ${contract.status === 'cancelled' ? 'text-muted-foreground line-through' : 'text-red-600'}`}>
                             {formatPrice(Number(contract.remaining_amount))}
                           </TableCell>
                           <TableCell>{getStatusBadge(contract.status)}</TableCell>
-                          <TableCell>
-                            <Button 
-                              variant="ghost" 
-                              size="icon"
-                              onClick={() => setSelectedContract(contract)}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button 
+                                variant="ghost" 
+                                size="icon"
+                                onClick={() => setSelectedContract(contract)}
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                              {contract.status !== 'cancelled' && contract.status !== 'closed' && (
+                                <Button 
+                                  variant="ghost" 
+                                  size="icon"
+                                  className="text-destructive hover:text-destructive"
+                                  onClick={() => {
+                                    setContractToCancel(contract);
+                                    setIsCancellationDialogOpen(true);
+                                  }}
+                                  title="Shartnomani bekor qilish"
+                                >
+                                  <Ban className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
                           </TableCell>
                         </TableRow>
                       ))}
@@ -1298,6 +1337,22 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
           </div>
         </ScrollArea>
       </DialogContent>
+
+      {/* Contract Cancellation Dialog */}
+      <ContractCancellationDialog
+        contract={contractToCancel}
+        open={isCancellationDialogOpen}
+        onOpenChange={(open) => {
+          setIsCancellationDialogOpen(open);
+          if (!open) setContractToCancel(null);
+        }}
+        onSuccess={() => {
+          refetchContracts();
+          refetchPayments();
+          queryClient.invalidateQueries({ queryKey: ['nasiya-customers'] });
+          onCustomerUpdated?.();
+        }}
+      />
     </Dialog>
   );
 };
