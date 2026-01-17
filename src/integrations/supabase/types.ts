@@ -241,6 +241,219 @@ export type Database = {
           },
         ]
       }
+      customers: {
+        Row: {
+          address: string | null
+          city: string | null
+          created_at: string
+          full_name: string
+          id: string
+          notes: string | null
+          passport_number: string | null
+          passport_series: string | null
+          phone: string
+          remaining_debt: number
+          status: string
+          total_debt: number
+          total_paid: number
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          full_name: string
+          id?: string
+          notes?: string | null
+          passport_number?: string | null
+          passport_series?: string | null
+          phone: string
+          remaining_debt?: number
+          status?: string
+          total_debt?: number
+          total_paid?: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          created_at?: string
+          full_name?: string
+          id?: string
+          notes?: string | null
+          passport_number?: string | null
+          passport_series?: string | null
+          phone?: string
+          remaining_debt?: number
+          status?: string
+          total_debt?: number
+          total_paid?: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      nasiya_audit_log: {
+        Row: {
+          action: string
+          created_at: string
+          entity_id: string
+          entity_type: string
+          id: string
+          new_data: Json | null
+          old_data: Json | null
+          performed_by: string | null
+        }
+        Insert: {
+          action: string
+          created_at?: string
+          entity_id: string
+          entity_type: string
+          id?: string
+          new_data?: Json | null
+          old_data?: Json | null
+          performed_by?: string | null
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          new_data?: Json | null
+          old_data?: Json | null
+          performed_by?: string | null
+        }
+        Relationships: []
+      }
+      nasiya_contracts: {
+        Row: {
+          contract_number: string
+          created_at: string
+          created_by: string | null
+          customer_id: string
+          duration_months: number
+          end_date: string
+          id: string
+          initial_payment: number
+          monthly_payment: number
+          notes: string | null
+          order_id: string | null
+          remaining_amount: number
+          start_date: string
+          status: string
+          total_amount: number
+          updated_at: string
+        }
+        Insert: {
+          contract_number: string
+          created_at?: string
+          created_by?: string | null
+          customer_id: string
+          duration_months?: number
+          end_date: string
+          id?: string
+          initial_payment?: number
+          monthly_payment: number
+          notes?: string | null
+          order_id?: string | null
+          remaining_amount: number
+          start_date?: string
+          status?: string
+          total_amount: number
+          updated_at?: string
+        }
+        Update: {
+          contract_number?: string
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string
+          duration_months?: number
+          end_date?: string
+          id?: string
+          initial_payment?: number
+          monthly_payment?: number
+          notes?: string | null
+          order_id?: string | null
+          remaining_amount?: number
+          start_date?: string
+          status?: string
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nasiya_contracts_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nasiya_contracts_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nasiya_payments: {
+        Row: {
+          amount: number
+          confirmed_at: string | null
+          confirmed_by: string | null
+          contract_id: string
+          created_at: string
+          customer_id: string
+          id: string
+          notes: string | null
+          payment_method: string
+          status: string
+        }
+        Insert: {
+          amount: number
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          contract_id: string
+          created_at?: string
+          customer_id: string
+          id?: string
+          notes?: string | null
+          payment_method?: string
+          status?: string
+        }
+        Update: {
+          amount?: number
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          contract_id?: string
+          created_at?: string
+          customer_id?: string
+          id?: string
+          notes?: string | null
+          payment_method?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nasiya_payments_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "nasiya_contracts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nasiya_payments_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_items: {
         Row: {
           created_at: string
@@ -298,10 +511,12 @@ export type Database = {
           city: string | null
           comment: string | null
           created_at: string
+          customer_id: string | null
           customer_name: string
           delivery_type: string
           email: string | null
           id: string
+          payment_method: string | null
           phone: string
           status: string
           total_amount: number
@@ -312,10 +527,12 @@ export type Database = {
           city?: string | null
           comment?: string | null
           created_at?: string
+          customer_id?: string | null
           customer_name: string
           delivery_type?: string
           email?: string | null
           id?: string
+          payment_method?: string | null
           phone: string
           status?: string
           total_amount?: number
@@ -326,16 +543,134 @@ export type Database = {
           city?: string | null
           comment?: string | null
           created_at?: string
+          customer_id?: string | null
           customer_name?: string
           delivery_type?: string
           email?: string | null
           id?: string
+          payment_method?: string | null
           phone?: string
           status?: string
           total_amount?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "orders_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_schedule: {
+        Row: {
+          amount: number
+          contract_id: string
+          created_at: string
+          due_date: string
+          id: string
+          paid_amount: number
+          paid_at: string | null
+          status: string
+        }
+        Insert: {
+          amount: number
+          contract_id: string
+          created_at?: string
+          due_date: string
+          id?: string
+          paid_amount?: number
+          paid_at?: string | null
+          status?: string
+        }
+        Update: {
+          amount?: number
+          contract_id?: string
+          created_at?: string
+          due_date?: string
+          id?: string
+          paid_amount?: number
+          paid_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_schedule_contract_id_fkey"
+            columns: ["contract_id"]
+            isOneToOne: false
+            referencedRelation: "nasiya_contracts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_returns: {
+        Row: {
+          created_at: string
+          id: string
+          order_id: string
+          order_item_id: string
+          processed_at: string | null
+          processed_by: string | null
+          product_id: string
+          quantity: number
+          reason: string
+          reason_details: string | null
+          return_amount: number
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          order_id: string
+          order_item_id: string
+          processed_at?: string | null
+          processed_by?: string | null
+          product_id: string
+          quantity?: number
+          reason: string
+          reason_details?: string | null
+          return_amount: number
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          order_id?: string
+          order_item_id?: string
+          processed_at?: string | null
+          processed_by?: string | null
+          product_id?: string
+          quantity?: number
+          reason?: string
+          reason_details?: string | null
+          return_amount?: number
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_returns_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_returns_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_returns_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       products: {
         Row: {
@@ -560,6 +895,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      check_overdue_contracts: { Args: never; Returns: undefined }
+      generate_contract_number: { Args: never; Returns: string }
       get_public_products: {
         Args: never
         Returns: {
