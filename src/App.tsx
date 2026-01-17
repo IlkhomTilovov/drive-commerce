@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { CustomerAuthProvider } from "@/contexts/CustomerAuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { InlineEditProvider } from "@/contexts/InlineEditContext";
 import { CartProvider } from "@/contexts/CartContext";
@@ -13,6 +14,8 @@ import { ScrollToTop } from "@/components/ScrollToTop";
 import { EditModeToggle } from "@/components/EditModeToggle";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
+import CustomerAuth from "./pages/CustomerAuth";
+import CustomerCabinet from "./pages/CustomerCabinet";
 import Brands from "./pages/Brands";
 import BrandDetail from "./pages/BrandDetail";
 import Categories from "./pages/Categories";
@@ -54,21 +57,26 @@ const App = () => (
       <ThemeProvider>
         <LanguageProvider>
         <AuthProvider>
-          <CartProvider>
-            <InlineEditProvider>
-              <TooltipProvider>
-                <Toaster />
-                <Sonner />
-                <BrowserRouter>
-                  <ScrollToTop />
-                  <EditModeToggle />
-                  <Routes>
-                    {/* Public Routes */}
-                    <Route path="/" element={<Index />} />
-                    <Route path="/auth" element={<Auth />} />
-                    
-                    {/* Brands */}
-                    <Route path="/brands" element={<Brands />} />
+          <CustomerAuthProvider>
+            <CartProvider>
+              <InlineEditProvider>
+                <TooltipProvider>
+                  <Toaster />
+                  <Sonner />
+                  <BrowserRouter>
+                    <ScrollToTop />
+                    <EditModeToggle />
+                    <Routes>
+                      {/* Public Routes */}
+                      <Route path="/" element={<Index />} />
+                      <Route path="/auth" element={<Auth />} />
+                      
+                      {/* Customer Auth & Cabinet */}
+                      <Route path="/customer-auth" element={<CustomerAuth />} />
+                      <Route path="/cabinet" element={<CustomerCabinet />} />
+                      
+                      {/* Brands */}
+                      <Route path="/brands" element={<Brands />} />
                     <Route path="/brand/:slug" element={<BrandDetail />} />
                     
                     {/* Products */}
@@ -120,8 +128,9 @@ const App = () => (
               </TooltipProvider>
             </InlineEditProvider>
           </CartProvider>
-        </AuthProvider>
-      </LanguageProvider>
+        </CustomerAuthProvider>
+      </AuthProvider>
+    </LanguageProvider>
       </ThemeProvider>
     </HelmetProvider>
   </QueryClientProvider>
