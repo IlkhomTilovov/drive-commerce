@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
-import { Eye, Search, X, Calendar } from 'lucide-react';
+import { Eye, Search, X, Calendar, Banknote, CreditCard } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,13 +33,14 @@ const statusConfig: Record<string, { label: string; variant: 'default' | 'second
 
 const OrdersManagement: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [paymentFilter, setPaymentFilter] = useState<string>('all');
   const [searchPhone, setSearchPhone] = useState('');
   const [searchOrderId, setSearchOrderId] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
 
   const { data: orders, isLoading } = useQuery({
-    queryKey: ['admin-orders', statusFilter, searchPhone, searchOrderId, dateFrom, dateTo],
+    queryKey: ['admin-orders', statusFilter, paymentFilter, searchPhone, searchOrderId, dateFrom, dateTo],
     queryFn: async () => {
       let query = supabase
         .from('orders')
@@ -51,6 +52,10 @@ const OrdersManagement: React.FC = () => {
 
       if (statusFilter !== 'all') {
         query = query.eq('status', statusFilter);
+      }
+
+      if (paymentFilter !== 'all') {
+        query = query.eq('payment_method', paymentFilter);
       }
 
       if (searchPhone) {
@@ -77,6 +82,7 @@ const OrdersManagement: React.FC = () => {
 
   const resetFilters = () => {
     setStatusFilter('all');
+    setPaymentFilter('all');
     setSearchPhone('');
     setSearchOrderId('');
     setDateFrom('');
@@ -113,6 +119,20 @@ const OrdersManagement: React.FC = () => {
                   <SelectItem value="processing">Ko'rib chiqilmoqda</SelectItem>
                   <SelectItem value="completed">Yakunlangan</SelectItem>
                   <SelectItem value="cancelled">Bekor qilingan</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <label className="text-sm font-medium mb-2 block">To'lov usuli</label>
+              <Select value={paymentFilter} onValueChange={setPaymentFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Barcha usullar" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Barcha usullar</SelectItem>
+                  <SelectItem value="cash">Naqd</SelectItem>
+                  <SelectItem value="nasiya">Nasiya</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -191,6 +211,7 @@ const OrdersManagement: React.FC = () => {
                 <TableHead>Telefon</TableHead>
                 <TableHead>Mahsulotlar</TableHead>
                 <TableHead>Summa</TableHead>
+                <TableHead>To'lov</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Amal</TableHead>
               </TableRow>
@@ -198,13 +219,13 @@ const OrdersManagement: React.FC = () => {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8">
+                  <TableCell colSpan={9} className="text-center py-8">
                     Yuklanmoqda...
                   </TableCell>
                 </TableRow>
               ) : orders?.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                     Buyurtmalar topilmadi
                   </TableCell>
                 </TableRow>
@@ -227,6 +248,19 @@ const OrdersManagement: React.FC = () => {
                       <TableCell>{itemCount} ta</TableCell>
                       <TableCell className="font-semibold">
                         {formatPrice(order.total_amount)}
+                      </TableCell>
+                      <TableCell>
+                        {order.payment_method === 'nasiya' ? (
+                          <Badge variant="secondary" className="gap-1">
+                            <CreditCard className="h-3 w-3" />
+                            Nasiya
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="gap-1">
+                            <Banknote className="h-3 w-3" />
+                            Naqd
+                          </Badge>
+                        )}
                       </TableCell>
                       <TableCell>
                         <Badge variant={status.variant}>{status.label}</Badge>
