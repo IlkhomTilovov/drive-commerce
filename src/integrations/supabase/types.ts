@@ -309,6 +309,7 @@ export type Database = {
           position: string | null
           remaining_debt: number
           risk_level: string | null
+          role: string | null
           secondary_phone: string | null
           sms_verified: boolean | null
           status: string
@@ -345,6 +346,7 @@ export type Database = {
           position?: string | null
           remaining_debt?: number
           risk_level?: string | null
+          role?: string | null
           secondary_phone?: string | null
           sms_verified?: boolean | null
           status?: string
@@ -381,6 +383,7 @@ export type Database = {
           position?: string | null
           remaining_debt?: number
           risk_level?: string | null
+          role?: string | null
           secondary_phone?: string | null
           sms_verified?: boolean | null
           status?: string
