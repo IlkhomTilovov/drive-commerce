@@ -84,7 +84,7 @@ const Analytics: React.FC = () => {
       // Current period orders
       const { data: orders } = await supabase
         .from('orders')
-        .select('id, total_amount, status, created_at, payment_method')
+        .select('id, total_amount, status, created_at, delivery_type')
         .gte('created_at', `${from}T00:00:00`)
         .lte('created_at', `${to}T23:59:59`);
 
@@ -139,9 +139,9 @@ const Analytics: React.FC = () => {
         ? ((totalRevenue - prevTotalRevenue) / prevTotalRevenue) * 100 
         : 0;
 
-      // Payment methods breakdown
+      // Delivery type breakdown (using delivery_type instead of payment_method)
       const paymentMethods = currentOrders.reduce((acc, o) => {
-        const method = o.payment_method || 'cash';
+        const method = o.delivery_type || 'pickup';
         acc[method] = (acc[method] || 0) + 1;
         return acc;
       }, {} as Record<string, number>);
@@ -254,9 +254,8 @@ const Analytics: React.FC = () => {
   };
 
   const paymentMethodLabels: Record<string, string> = {
-    cash: 'Naqd',
-    card: 'Karta',
-    bank_transfer: "Bank o'tkazmasi",
+    pickup: 'Olib ketish',
+    delivery: 'Yetkazib berish',
   };
 
   const paymentChartData = analytics?.paymentMethods 
