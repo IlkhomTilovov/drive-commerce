@@ -23,8 +23,18 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
-import { Search, UserCheck, UserX, Eye, Clock, Phone, Mail, Calendar, AlertTriangle } from 'lucide-react';
+import { Search, UserCheck, UserX, Eye, Clock, Phone, Mail, Calendar, AlertTriangle, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -48,6 +58,7 @@ const PendingCustomers: React.FC = () => {
   const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
   const [isRejectDialogOpen, setIsRejectDialogOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
+  const [customerToDelete, setCustomerToDelete] = useState<PendingCustomer | null>(null);
 
   // Fetch pending customers
   const { data: pendingCustomers, isLoading } = useQuery({
@@ -159,6 +170,27 @@ const PendingCustomers: React.FC = () => {
       setRejectReason('');
     },
     onError: (error: Error) => {
+      toast.error('Xatolik: ' + error.message);
+    },
+  });
+
+  // Delete customer mutation
+  const deleteCustomerMutation = useMutation({
+    mutationFn: async (customerId: string) => {
+      const { error } = await supabase
+        .from('customers')
+        .delete()
+        .eq('id', customerId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pending-customers'] });
+      queryClient.invalidateQueries({ queryKey: ['customer-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['pending-customers-count'] });
+      toast.success('Mijoz o\'chirildi');
+      setCustomerToDelete(null);
+    },
+    onError: (error: any) => {
       toast.error('Xatolik: ' + error.message);
     },
   });
@@ -337,6 +369,15 @@ const PendingCustomers: React.FC = () => {
                           >
                             <UserX className="h-4 w-4" />
                           </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => setCustomerToDelete(customer)}
+                            title="O'chirish"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -346,6 +387,27 @@ const PendingCustomers: React.FC = () => {
             </Table>
           </CardContent>
         </Card>
+
+        {/* Delete Customer Dialog */}
+        <AlertDialog open={!!customerToDelete} onOpenChange={() => setCustomerToDelete(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Mijozni o'chirish</AlertDialogTitle>
+              <AlertDialogDescription>
+                <strong>{customerToDelete?.full_name}</strong> nomli mijozni butunlay o'chirmoqchimisiz?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Bekor qilish</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => customerToDelete && deleteCustomerMutation.mutate(customerToDelete.id)}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {deleteCustomerMutation.isPending ? "O'chirilmoqda..." : "O'chirish"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         {/* Customer Detail Dialog */}
         <Dialog open={isDetailDialogOpen} onOpenChange={setIsDetailDialogOpen}>
