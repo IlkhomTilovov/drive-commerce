@@ -33,6 +33,7 @@ const CustomerAuth: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [globalError, setGlobalError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   
@@ -77,10 +78,13 @@ const CustomerAuth: React.FC = () => {
       noAccount: 'Akkauntingiz yo\'qmi?',
       customerPortal: 'Mijoz portali - shartnomalar va to\'lovlarni kuzating',
       blockedAccount: 'Akkountingiz vaqtincha bloklangan',
+      pendingAccount: 'Akkountingiz hali admin tomonidan tasdiqlanmagan',
+      rejectedAccount: 'Akkountingiz rad etilgan',
       invalidCredentials: 'Login yoki parol noto\'g\'ri',
       phoneExists: 'Bu telefon raqami allaqachon ro\'yxatdan o\'tgan',
       emailExists: 'Bu email allaqachon ro\'yxatdan o\'tgan',
       passwordMismatch: 'Parollar mos kelmaydi',
+      registrationPending: 'Akkountingiz muvaffaqiyatli yaratildi. Admin tomonidan tasdiqlangandan so\'ng kirishingiz mumkin.',
     },
     ru: {
       title: 'Личный кабинет',
@@ -101,10 +105,13 @@ const CustomerAuth: React.FC = () => {
       noAccount: 'Нет аккаунта?',
       customerPortal: 'Личный кабинет - следите за договорами и платежами',
       blockedAccount: 'Ваш аккаунт временно заблокирован',
+      pendingAccount: 'Ваш аккаунт ожидает подтверждения администратора',
+      rejectedAccount: 'Ваш аккаунт отклонен',
       invalidCredentials: 'Неверный логин или пароль',
       phoneExists: 'Этот номер телефона уже зарегистрирован',
       emailExists: 'Этот email уже зарегистрирован',
       passwordMismatch: 'Пароли не совпадают',
+      registrationPending: 'Ваш аккаунт успешно создан. Вы сможете войти после подтверждения администратором.',
     },
     en: {
       title: 'Personal Cabinet',
@@ -125,10 +132,13 @@ const CustomerAuth: React.FC = () => {
       noAccount: 'Don\'t have an account?',
       customerPortal: 'Customer portal - track your contracts and payments',
       blockedAccount: 'Your account is temporarily blocked',
+      pendingAccount: 'Your account is awaiting admin approval',
+      rejectedAccount: 'Your account has been rejected',
       invalidCredentials: 'Invalid email or password',
       phoneExists: 'This phone number is already registered',
       emailExists: 'This email is already registered',
       passwordMismatch: 'Passwords do not match',
+      registrationPending: 'Your account was successfully created. You can log in after admin approval.',
     },
   };
 
@@ -138,6 +148,7 @@ const CustomerAuth: React.FC = () => {
     e.preventDefault();
     setErrors({});
     setGlobalError(null);
+    setSuccessMessage(null);
 
     const result = loginSchema.safeParse({ email: loginEmail, password: loginPassword });
     if (!result.success) {
@@ -152,10 +163,14 @@ const CustomerAuth: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const { error, blocked } = await signIn(loginEmail, loginPassword);
+      const { error, blocked, pending, rejected } = await signIn(loginEmail, loginPassword);
       if (error) {
         if (blocked) {
           setGlobalError(t.blockedAccount);
+        } else if (pending) {
+          setGlobalError(t.pendingAccount);
+        } else if (rejected) {
+          setGlobalError(t.rejectedAccount);
         } else {
           setGlobalError(error.message);
         }
@@ -176,6 +191,7 @@ const CustomerAuth: React.FC = () => {
     e.preventDefault();
     setErrors({});
     setGlobalError(null);
+    setSuccessMessage(null);
 
     const result = registerSchema.safeParse({
       email: regEmail,
@@ -197,13 +213,16 @@ const CustomerAuth: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const { error } = await signUp(regEmail, regPassword, regFullName, regPhone);
+      const { error, pendingApproval } = await signUp(regEmail, regPassword, regFullName, regPhone);
       if (error) {
         setGlobalError(error.message);
         toast.error(error.message);
       } else {
-        toast.success(t.successRegister);
-        setTab('login');
+        // Show pending approval message instead of switching to login
+        if (pendingApproval) {
+          setSuccessMessage(t.registrationPending);
+          toast.success(t.registrationPending);
+        }
         // Clear registration form
         setRegEmail('');
         setRegPassword('');
@@ -260,8 +279,20 @@ const CustomerAuth: React.FC = () => {
               </Alert>
             )}
 
+            {/* Success Message Alert */}
+            {successMessage && (
+              <Alert className="mb-4 border-green-500 bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200">
+                <AlertDescription className="flex items-center gap-2">
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  {successMessage}
+                </AlertDescription>
+              </Alert>
+            )}
+
             {/* Tabs */}
-            <Tabs value={tab} onValueChange={(v) => { setTab(v as 'login' | 'register'); setGlobalError(null); setErrors({}); }}>
+            <Tabs value={tab} onValueChange={(v) => { setTab(v as 'login' | 'register'); setGlobalError(null); setSuccessMessage(null); setErrors({}); }}>
               <TabsList className="grid w-full grid-cols-2 mb-6">
                 <TabsTrigger value="login">{t.login}</TabsTrigger>
                 <TabsTrigger value="register">{t.register}</TabsTrigger>

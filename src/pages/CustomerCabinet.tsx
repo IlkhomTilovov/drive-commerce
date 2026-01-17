@@ -66,10 +66,13 @@ const CustomerCabinet: React.FC = () => {
   });
 
   useEffect(() => {
-    if (!authLoading && (!user || isBlocked)) {
-      navigate('/customer-auth');
+    if (!authLoading) {
+      // Redirect if not logged in, blocked, pending, or rejected
+      if (!user || isBlocked || !customer || customer.status === 'pending' || customer.status === 'rejected') {
+        navigate('/customer-auth');
+      }
     }
-  }, [authLoading, user, isBlocked, navigate]);
+  }, [authLoading, user, isBlocked, customer, navigate]);
 
   // Fetch contracts
   const { data: contracts, isLoading: contractsLoading } = useQuery({

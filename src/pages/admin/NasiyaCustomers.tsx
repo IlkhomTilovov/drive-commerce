@@ -188,6 +188,14 @@ const NasiyaCustomers = () => {
         </Card>
         <Card>
           <CardHeader className="pb-2">
+            <CardDescription>Kutilayotgan</CardDescription>
+            <CardTitle className="text-2xl text-amber-600">
+              {customers?.filter(c => c.status === 'pending').length || 0}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
             <CardDescription>Jami nasiya</CardDescription>
             <CardTitle className="text-2xl">
               {formatPrice(customers?.reduce((sum, c) => sum + Number(c.total_debt), 0) || 0)}
@@ -266,8 +274,20 @@ const NasiyaCustomers = () => {
                       {formatPrice(Number(customer.remaining_debt))}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={customer.status === 'active' ? 'default' : 'destructive'}>
-                        {customer.status === 'active' ? 'Faol' : 'Bloklangan'}
+                      <Badge 
+                        variant={
+                          customer.status === 'active' ? 'default' : 
+                          customer.status === 'pending' ? 'outline' :
+                          customer.status === 'rejected' ? 'secondary' : 'destructive'
+                        }
+                        className={
+                          customer.status === 'pending' ? 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300' :
+                          customer.status === 'rejected' ? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400' : ''
+                        }
+                      >
+                        {customer.status === 'active' ? 'Faol' : 
+                         customer.status === 'pending' ? 'Kutilmoqda' :
+                         customer.status === 'rejected' ? 'Rad etilgan' : 'Bloklangan'}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
