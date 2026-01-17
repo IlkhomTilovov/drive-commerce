@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Menu, X, Search, User, ChevronDown } from 'lucide-react';
+import { Menu, X, Search, User, ChevronDown, Briefcase } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useLanguage, Language } from '@/contexts/LanguageContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCustomerAuth } from '@/contexts/CustomerAuthContext';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { CartIcon } from '@/components/cart/CartIcon';
 import { useSiteSettings } from '@/hooks/useSiteSettings';
@@ -28,6 +29,7 @@ export const Header: React.FC = () => {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const { language, setLanguage, t } = useLanguage();
   const { user, isAdmin, signOut } = useAuth();
+  const { customer, signOut: customerSignOut } = useCustomerAuth();
   const { navbarLogo, getContent } = useSiteSettings();
   const location = useLocation();
 
@@ -132,6 +134,34 @@ export const Header: React.FC = () => {
           {/* Cart Icon */}
           <CartIcon />
 
+          {/* Customer Cabinet Link */}
+          {customer ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="text-primary">
+                  <Briefcase className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem asChild>
+                  <Link to="/cabinet">
+                    {language === 'uz' ? 'Shaxsiy kabinet' : language === 'ru' ? 'Личный кабинет' : 'My Cabinet'}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={customerSignOut}>
+                  {language === 'uz' ? 'Chiqish' : language === 'ru' ? 'Выйти' : 'Sign Out'}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Button variant="ghost" size="sm" asChild className="hidden sm:flex">
+              <Link to="/customer-auth">
+                <Briefcase className="h-4 w-4 mr-1" />
+                {language === 'uz' ? 'Kabinet' : language === 'ru' ? 'Кабинет' : 'Cabinet'}
+              </Link>
+            </Button>
+          )}
+
           {/* Theme Toggle */}
           <ThemeToggle variant="dropdown" />
 
@@ -227,6 +257,20 @@ export const Header: React.FC = () => {
                   {link.label}
                 </Link>
               ))}
+              {/* Mobile Customer Cabinet Link */}
+              <Link
+                to={customer ? '/cabinet' : '/customer-auth'}
+                onClick={() => setIsMenuOpen(false)}
+                className={cn(
+                  'rounded-lg px-4 py-3 text-sm font-medium transition-colors flex items-center gap-2',
+                  location.pathname === '/cabinet' || location.pathname === '/customer-auth'
+                    ? 'bg-primary/10 text-primary'
+                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                )}
+              >
+                <Briefcase className="h-4 w-4" />
+                {language === 'uz' ? 'Shaxsiy kabinet' : language === 'ru' ? 'Личный кабинет' : 'My Cabinet'}
+              </Link>
             </nav>
           </div>
         </div>
