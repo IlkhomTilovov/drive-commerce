@@ -40,6 +40,11 @@ import TelegramSettings from "./pages/admin/TelegramSettings";
 import SiteSettings from "./pages/admin/SiteSettings";
 import AdminUsersManagement from "./pages/admin/AdminUsersManagement";
 import CreateAdminPage from "./pages/admin/CreateAdminPage";
+import NasiyaCustomers from "./pages/admin/NasiyaCustomers";
+import NasiyaContracts from "./pages/admin/NasiyaContracts";
+import NasiyaPayments from "./pages/admin/NasiyaPayments";
+import NasiyaAnalytics from "./pages/admin/NasiyaAnalytics";
+import ProductReturns from "./pages/admin/ProductReturns";
 
 const queryClient = new QueryClient();
 
@@ -101,6 +106,12 @@ const App = () => (
                       <Route path="telegram" element={<TelegramSettings />} />
                       <Route path="users" element={<AdminUsersManagement />} />
                       <Route path="users/create" element={<CreateAdminPage />} />
+                      {/* Nasiya Routes */}
+                      <Route path="nasiya/customers" element={<NasiyaCustomers />} />
+                      <Route path="nasiya/contracts" element={<NasiyaContracts />} />
+                      <Route path="nasiya/payments" element={<NasiyaPayments />} />
+                      <Route path="nasiya/analytics" element={<NasiyaAnalytics />} />
+                      <Route path="returns" element={<ProductReturns />} />
                     </Route>
 
                     <Route path="*" element={<NotFound />} />
