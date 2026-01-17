@@ -17,7 +17,8 @@ import {
   FileText,
   DollarSign,
   BarChart3,
-  RotateCcw
+  RotateCcw,
+  UserPlus
 } from 'lucide-react';
 import { NavLink as RouterNavLink, useNavigate } from 'react-router-dom';
 import {
@@ -62,6 +63,7 @@ const warehouseMenuItems = [
 ];
 
 const nasiyaMenuItems = [
+  { title: 'Kutilayotgan', url: '/admin/nasiya/pending', icon: UserPlus },
   { title: 'Nasiya Mijozlari', url: '/admin/nasiya/customers', icon: CreditCard },
   { title: 'Shartnomalar', url: '/admin/nasiya/contracts', icon: FileText },
   { title: "To'lovlar", url: '/admin/nasiya/payments', icon: DollarSign },
