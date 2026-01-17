@@ -290,6 +290,7 @@ export type Database = {
           created_by: string | null
           credit_limit: number | null
           date_of_birth: string | null
+          email: string | null
           full_name: string
           guarantor_address: string | null
           guarantor_full_name: string | null
@@ -325,6 +326,7 @@ export type Database = {
           created_by?: string | null
           credit_limit?: number | null
           date_of_birth?: string | null
+          email?: string | null
           full_name: string
           guarantor_address?: string | null
           guarantor_full_name?: string | null
@@ -360,6 +362,7 @@ export type Database = {
           created_by?: string | null
           credit_limit?: number | null
           date_of_birth?: string | null
+          email?: string | null
           full_name?: string
           guarantor_address?: string | null
           guarantor_full_name?: string | null
