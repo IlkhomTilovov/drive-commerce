@@ -21,6 +21,13 @@ interface CartItem {
   quantity: number;
 }
 
+interface NasiyaDetails {
+  initial_payment: number;
+  duration_months: number;
+  passport_series: string;
+  passport_number: string;
+}
+
 interface OrderPayload {
   customer_name: string;
   phone: string;
@@ -29,7 +36,9 @@ interface OrderPayload {
   address?: string;
   delivery_type: 'pickup' | 'courier';
   comment?: string;
+  payment_method?: 'cash' | 'nasiya';
   items: CartItem[];
+  nasiya?: NasiyaDetails;
 }
 
 // Send Telegram notification
@@ -43,8 +52,10 @@ async function sendTelegramNotification(
     city?: string;
     address?: string;
     total_amount: number;
+    payment_method?: string;
   },
-  itemCount: number
+  itemCount: number,
+  contractNumber?: string
 ) {
   const normalizedToken = extractBotToken(botToken);
   const normalizedChatId = String(chatId).trim();
@@ -58,6 +69,10 @@ async function sendTelegramNotification(
     return new Intl.NumberFormat('uz-UZ').format(price) + " so'm";
   };
 
+  const paymentInfo = order.payment_method === 'nasiya' 
+    ? `💳 To'lov: Nasiya\n📋 Shartnoma: ${contractNumber || 'N/A'}`
+    : `💵 To'lov: Naqd`;
+
   const message = `🧾 <b>Yangi buyurtma!</b>
 
 🆔 Buyurtma ID: <code>#${order.id.slice(0, 8)}</code>
@@ -65,6 +80,7 @@ async function sendTelegramNotification(
 📞 Telefon: ${order.phone}
 📦 Mahsulotlar: ${itemCount} ta
 💰 Summa: <b>${formatPrice(order.total_amount)}</b>
+${paymentInfo}
 
 📍 Manzil:
 ${order.city || ''} ${order.address || 'Olib ketish'}
@@ -95,6 +111,102 @@ ${order.city || ''} ${order.address || 'Olib ketish'}
     }
   } catch (error) {
     console.error('Failed to send Telegram notification:', error);
+  }
+}
+
+// Generate contract number
+function generateContractNumber(): string {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+  return `NS-${year}${month}-${random}`;
+}
+
+// Create nasiya contract
+async function createNasiyaContract(
+  supabase: any,
+  orderId: string,
+  customerId: string,
+  totalAmount: number,
+  nasiya: NasiyaDetails
+): Promise<{ contractId: string; contractNumber: string } | null> {
+  try {
+    const contractNumber = generateContractNumber();
+    const remainingAmount = totalAmount - nasiya.initial_payment;
+    const monthlyPayment = Math.ceil(remainingAmount / nasiya.duration_months);
+    
+    const startDate = new Date();
+    const endDate = new Date();
+    endDate.setMonth(endDate.getMonth() + nasiya.duration_months);
+
+    // Create contract
+    const { data: contract, error: contractError } = await supabase
+      .from('nasiya_contracts')
+      .insert({
+        contract_number: contractNumber,
+        customer_id: customerId,
+        order_id: orderId,
+        total_amount: totalAmount,
+        initial_payment: nasiya.initial_payment,
+        remaining_amount: remainingAmount,
+        monthly_payment: monthlyPayment,
+        duration_months: nasiya.duration_months,
+        start_date: startDate.toISOString().split('T')[0],
+        end_date: endDate.toISOString().split('T')[0],
+        status: 'active',
+      })
+      .select()
+      .single();
+
+    if (contractError) {
+      console.error('Error creating contract:', contractError);
+      return null;
+    }
+
+    console.log('Contract created:', contract.id, contractNumber);
+
+    // Create payment schedule
+    const paymentSchedule = [];
+    for (let i = 1; i <= nasiya.duration_months; i++) {
+      const dueDate = new Date(startDate);
+      dueDate.setMonth(dueDate.getMonth() + i);
+      
+      paymentSchedule.push({
+        contract_id: contract.id,
+        amount: monthlyPayment,
+        due_date: dueDate.toISOString().split('T')[0],
+        status: 'pending',
+      });
+    }
+
+    const { error: scheduleError } = await supabase
+      .from('payment_schedule')
+      .insert(paymentSchedule);
+
+    if (scheduleError) {
+      console.error('Error creating payment schedule:', scheduleError);
+    } else {
+      console.log('Payment schedule created:', paymentSchedule.length, 'payments');
+    }
+
+    // Record initial payment if any
+    if (nasiya.initial_payment > 0) {
+      await supabase.from('nasiya_payments').insert({
+        contract_id: contract.id,
+        customer_id: customerId,
+        amount: nasiya.initial_payment,
+        payment_method: 'cash',
+        status: 'confirmed',
+        confirmed_at: new Date().toISOString(),
+        notes: 'Boshlang\'ich to\'lov',
+      });
+    }
+
+    return { contractId: contract.id, contractNumber };
+  } catch (error) {
+    console.error('Error in createNasiyaContract:', error);
+    return null;
   }
 }
 
@@ -134,6 +246,16 @@ Deno.serve(async (req) => {
         JSON.stringify({ error: 'Cart is empty' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    // Validate nasiya fields
+    if (body.payment_method === 'nasiya') {
+      if (!body.nasiya?.passport_series || !body.nasiya?.passport_number) {
+        return new Response(
+          JSON.stringify({ error: 'Passport information required for nasiya' }),
+          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
     }
 
     // Fetch products to validate stock and get current prices
@@ -197,6 +319,58 @@ Deno.serve(async (req) => {
 
     console.log('Total amount calculated:', totalAmount);
 
+    // Find or create customer for nasiya orders
+    let customerId: string | null = null;
+    if (body.payment_method === 'nasiya') {
+      // Check if customer exists
+      const { data: existingCustomer } = await supabase
+        .from('customers')
+        .select('id')
+        .eq('phone', body.phone)
+        .maybeSingle();
+
+      if (existingCustomer) {
+        customerId = existingCustomer.id;
+        
+        // Update passport info if provided
+        await supabase
+          .from('customers')
+          .update({
+            passport_series: body.nasiya?.passport_series,
+            passport_number: body.nasiya?.passport_number,
+            full_name: body.customer_name,
+            city: body.city || null,
+            address: body.address || null,
+          })
+          .eq('id', customerId);
+      } else {
+        // Create new customer
+        const { data: newCustomer, error: customerError } = await supabase
+          .from('customers')
+          .insert({
+            full_name: body.customer_name,
+            phone: body.phone,
+            city: body.city || null,
+            address: body.address || null,
+            passport_series: body.nasiya?.passport_series,
+            passport_number: body.nasiya?.passport_number,
+            status: 'active',
+          })
+          .select()
+          .single();
+
+        if (customerError) {
+          console.error('Error creating customer:', customerError);
+          return new Response(
+            JSON.stringify({ error: 'Failed to create customer' }),
+            { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
+        customerId = newCustomer.id;
+      }
+      console.log('Customer ID:', customerId);
+    }
+
     // Create order
     const { data: order, error: orderError } = await supabase
       .from('orders')
@@ -210,6 +384,8 @@ Deno.serve(async (req) => {
         comment: body.comment || null,
         total_amount: totalAmount,
         status: 'new',
+        payment_method: body.payment_method || 'cash',
+        customer_id: customerId,
       })
       .select()
       .single();
@@ -258,7 +434,33 @@ Deno.serve(async (req) => {
       }
     }
 
-    console.log('Order completed successfully:', order.id);
+    // Create nasiya contract if payment method is nasiya
+    let contractId: string | null = null;
+    let contractNumber: string | null = null;
+    if (body.payment_method === 'nasiya' && customerId && body.nasiya) {
+      const contractResult = await createNasiyaContract(
+        supabase,
+        order.id,
+        customerId,
+        totalAmount,
+        body.nasiya
+      );
+      if (contractResult) {
+        contractId = contractResult.contractId;
+        contractNumber = contractResult.contractNumber;
+        
+        // Update customer total debt
+        await supabase
+          .from('customers')
+          .update({
+            total_debt: totalAmount - body.nasiya.initial_payment,
+            remaining_debt: totalAmount - body.nasiya.initial_payment,
+          })
+          .eq('id', customerId);
+      }
+    }
+
+    console.log('Order completed successfully:', order.id, contractId ? `Contract: ${contractNumber}` : '');
 
     // Send Telegram notification
     try {
@@ -279,8 +481,10 @@ Deno.serve(async (req) => {
             city: body.city,
             address: body.address,
             total_amount: totalAmount,
+            payment_method: body.payment_method,
           },
-          orderItems.length
+          orderItems.length,
+          contractNumber || undefined
         );
 
         // Keep running even after responding (avoids dropped Telegram requests)
@@ -303,6 +507,8 @@ Deno.serve(async (req) => {
         success: true,
         orderId: order.id,
         totalAmount,
+        contractId,
+        contractNumber,
       }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
