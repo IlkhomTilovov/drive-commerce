@@ -168,6 +168,16 @@ const ProductReturns = () => {
     mutationFn: async ({ id, action }: { id: string; action: 'approve' | 'reject' }) => {
       const { data: { user } } = await supabase.auth.getUser();
       
+      // Get return details first
+      const { data: returnData, error: fetchError } = await supabase
+        .from('product_returns')
+        .select('product_id, quantity, return_amount, order_id')
+        .eq('id', id)
+        .single();
+      
+      if (fetchError) throw fetchError;
+      
+      // Update return status
       const { error } = await supabase
         .from('product_returns')
         .update({
@@ -177,6 +187,39 @@ const ProductReturns = () => {
         })
         .eq('id', id);
       if (error) throw error;
+      
+      // If approved, restore inventory
+      if (action === 'approve' && returnData) {
+        // Create stock movement (return = stock in)
+        const { error: stockError } = await supabase
+          .from('stock_movements')
+          .insert({
+            product_id: returnData.product_id,
+            movement_type: 'in',
+            quantity: returnData.quantity,
+            reason_in: 'returned_product',
+            comment: `Mahsulot qaytarildi (Buyurtma ID: ${returnData.order_id})`,
+            created_by: user?.id,
+          });
+        
+        if (stockError) throw stockError;
+        
+        // Update product quantity
+        const { data: product } = await supabase
+          .from('products')
+          .select('quantity')
+          .eq('id', returnData.product_id)
+          .single();
+        
+        if (product) {
+          const { error: updateError } = await supabase
+            .from('products')
+            .update({ quantity: product.quantity + returnData.quantity })
+            .eq('id', returnData.product_id);
+          
+          if (updateError) throw updateError;
+        }
+      }
     },
     onSuccess: (_, { action }) => {
       queryClient.invalidateQueries({ queryKey: ['product-returns'] });
