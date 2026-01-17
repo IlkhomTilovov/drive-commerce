@@ -19,12 +19,11 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { Search, Plus, Eye, UserCheck, UserX, Phone, MapPin, CreditCard } from 'lucide-react';
+import { Search, Plus, Eye, UserCheck, UserX, Phone, MapPin, CreditCard, AlertTriangle } from 'lucide-react';
 import { format } from 'date-fns';
+import CustomerFormModal, { CustomerFormValues } from '@/components/admin/CustomerFormModal';
 
 interface Customer {
   id: string;
@@ -32,6 +31,9 @@ interface Customer {
   phone: string;
   passport_number: string | null;
   passport_series: string | null;
+  passport_issue_date: string | null;
+  passport_issuing_authority: string | null;
+  date_of_birth: string | null;
   address: string | null;
   city: string | null;
   total_debt: number;
@@ -40,6 +42,19 @@ interface Customer {
   status: string;
   notes: string | null;
   created_at: string;
+  credit_limit: number | null;
+  max_credit_duration_months: number | null;
+  initial_payment_percentage: number | null;
+  risk_level: string | null;
+  secondary_phone: string | null;
+  workplace: string | null;
+  position: string | null;
+  monthly_income: number | null;
+  housing_type: string | null;
+  guarantor_full_name: string | null;
+  guarantor_phone: string | null;
+  guarantor_address: string | null;
+  sms_verified: boolean;
 }
 
 const NasiyaCustomers = () => {
@@ -48,16 +63,6 @@ const NasiyaCustomers = () => {
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
-  
-  const [newCustomer, setNewCustomer] = useState({
-    full_name: '',
-    phone: '',
-    passport_series: '',
-    passport_number: '',
-    address: '',
-    city: '',
-    notes: '',
-  });
 
   const { data: customers, isLoading } = useQuery({
     queryKey: ['nasiya-customers', search],
@@ -93,16 +98,44 @@ const NasiyaCustomers = () => {
   });
 
   const createCustomerMutation = useMutation({
-    mutationFn: async (customer: typeof newCustomer) => {
+    mutationFn: async (customer: CustomerFormValues) => {
+      // Check for duplicate phone
+      const { data: existing } = await supabase
+        .from('customers')
+        .select('id')
+        .eq('phone', customer.phone)
+        .maybeSingle();
+
+      if (existing) {
+        throw new Error('Bu telefon raqami allaqachon ro\'yxatdan o\'tgan');
+      }
+
       const { data, error } = await supabase
         .from('customers')
         .insert({
           full_name: customer.full_name,
           phone: customer.phone,
+          date_of_birth: customer.date_of_birth || null,
           passport_series: customer.passport_series || null,
           passport_number: customer.passport_number || null,
-          address: customer.address || null,
+          passport_issue_date: customer.passport_issue_date || null,
+          passport_issuing_authority: customer.passport_issuing_authority || null,
           city: customer.city || null,
+          address: customer.address || null,
+          credit_limit: customer.credit_limit ? Number(customer.credit_limit) : 0,
+          max_credit_duration_months: customer.max_credit_duration_months ? Number(customer.max_credit_duration_months) : 12,
+          initial_payment_percentage: customer.initial_payment_percentage ? Number(customer.initial_payment_percentage) : 20,
+          risk_level: customer.risk_level,
+          status: customer.status,
+          sms_verified: customer.sms_verified,
+          secondary_phone: customer.secondary_phone || null,
+          workplace: customer.workplace || null,
+          position: customer.position || null,
+          monthly_income: customer.monthly_income ? Number(customer.monthly_income) : null,
+          housing_type: customer.housing_type || null,
+          guarantor_full_name: customer.guarantor_full_name || null,
+          guarantor_phone: customer.guarantor_phone || null,
+          guarantor_address: customer.guarantor_address || null,
           notes: customer.notes || null,
         })
         .select()
@@ -114,15 +147,6 @@ const NasiyaCustomers = () => {
       queryClient.invalidateQueries({ queryKey: ['nasiya-customers'] });
       toast.success('Mijoz muvaffaqiyatli qo\'shildi');
       setIsAddDialogOpen(false);
-      setNewCustomer({
-        full_name: '',
-        phone: '',
-        passport_series: '',
-        passport_number: '',
-        address: '',
-        city: '',
-        notes: '',
-      });
     },
     onError: (error: any) => {
       toast.error('Xatolik: ' + error.message);
@@ -157,6 +181,34 @@ const NasiyaCustomers = () => {
     setIsDetailDialogOpen(true);
   };
 
+  const getRiskBadgeVariant = (risk: string | null) => {
+    switch (risk) {
+      case 'low': return 'default';
+      case 'medium': return 'secondary';
+      case 'high': return 'destructive';
+      default: return 'outline';
+    }
+  };
+
+  const getRiskLabel = (risk: string | null) => {
+    switch (risk) {
+      case 'low': return 'Past';
+      case 'medium': return 'O\'rta';
+      case 'high': return 'Yuqori';
+      default: return '-';
+    }
+  };
+
+  const getHousingLabel = (type: string | null) => {
+    switch (type) {
+      case 'own': return 'Shaxsiy';
+      case 'rent': return 'Ijara';
+      case 'family': return 'Oilaviy';
+      case 'other': return 'Boshqa';
+      default: return '-';
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -171,7 +223,7 @@ const NasiyaCustomers = () => {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-5">
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>Jami mijozlar</CardDescription>
@@ -231,8 +283,8 @@ const NasiyaCustomers = () => {
               <TableRow>
                 <TableHead>Mijoz</TableHead>
                 <TableHead>Telefon</TableHead>
-                <TableHead>Manzil</TableHead>
-                <TableHead className="text-right">Jami qarz</TableHead>
+                <TableHead>Limit</TableHead>
+                <TableHead>Risk</TableHead>
                 <TableHead className="text-right">Qolgan qarz</TableHead>
                 <TableHead>Holat</TableHead>
                 <TableHead className="text-right">Amallar</TableHead>
@@ -254,7 +306,17 @@ const NasiyaCustomers = () => {
               ) : (
                 customers?.map((customer) => (
                   <TableRow key={customer.id}>
-                    <TableCell className="font-medium">{customer.full_name}</TableCell>
+                    <TableCell>
+                      <div>
+                        <p className="font-medium">{customer.full_name}</p>
+                        {customer.city && (
+                          <p className="text-xs text-muted-foreground flex items-center gap-1">
+                            <MapPin className="h-3 w-3" />
+                            {customer.city}
+                          </p>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
                         <Phone className="h-3 w-3 text-muted-foreground" />
@@ -262,14 +324,13 @@ const NasiyaCustomers = () => {
                       </div>
                     </TableCell>
                     <TableCell>
-                      {customer.city && (
-                        <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                          <MapPin className="h-3 w-3" />
-                          {customer.city}
-                        </div>
-                      )}
+                      {customer.credit_limit ? formatPrice(Number(customer.credit_limit)) : '-'}
                     </TableCell>
-                    <TableCell className="text-right">{formatPrice(Number(customer.total_debt))}</TableCell>
+                    <TableCell>
+                      <Badge variant={getRiskBadgeVariant(customer.risk_level)}>
+                        {getRiskLabel(customer.risk_level)}
+                      </Badge>
+                    </TableCell>
                     <TableCell className="text-right font-medium text-red-600">
                       {formatPrice(Number(customer.remaining_debt))}
                     </TableCell>
@@ -320,99 +381,18 @@ const NasiyaCustomers = () => {
         </CardContent>
       </Card>
 
-      {/* Add Customer Dialog */}
-      <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Yangi mijoz qo'shish</DialogTitle>
-            <DialogDescription>
-              Nasiya uchun yangi mijoz ma'lumotlarini kiriting
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="full_name">To'liq ism *</Label>
-              <Input
-                id="full_name"
-                value={newCustomer.full_name}
-                onChange={(e) => setNewCustomer({ ...newCustomer, full_name: e.target.value })}
-                placeholder="Ism Familiya"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="phone">Telefon raqami *</Label>
-              <Input
-                id="phone"
-                value={newCustomer.phone}
-                onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })}
-                placeholder="+998901234567"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="passport_series">Pasport seriyasi</Label>
-                <Input
-                  id="passport_series"
-                  value={newCustomer.passport_series}
-                  onChange={(e) => setNewCustomer({ ...newCustomer, passport_series: e.target.value })}
-                  placeholder="AA"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="passport_number">Pasport raqami</Label>
-                <Input
-                  id="passport_number"
-                  value={newCustomer.passport_number}
-                  onChange={(e) => setNewCustomer({ ...newCustomer, passport_number: e.target.value })}
-                  placeholder="1234567"
-                />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="city">Shahar</Label>
-              <Input
-                id="city"
-                value={newCustomer.city}
-                onChange={(e) => setNewCustomer({ ...newCustomer, city: e.target.value })}
-                placeholder="Toshkent"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="address">Manzil</Label>
-              <Input
-                id="address"
-                value={newCustomer.address}
-                onChange={(e) => setNewCustomer({ ...newCustomer, address: e.target.value })}
-                placeholder="Ko'cha, uy raqami"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="notes">Izoh</Label>
-              <Input
-                id="notes"
-                value={newCustomer.notes}
-                onChange={(e) => setNewCustomer({ ...newCustomer, notes: e.target.value })}
-                placeholder="Qo'shimcha ma'lumot"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAddDialogOpen(false)}>
-              Bekor qilish
-            </Button>
-            <Button 
-              onClick={() => createCustomerMutation.mutate(newCustomer)}
-              disabled={!newCustomer.full_name || !newCustomer.phone || createCustomerMutation.isPending}
-            >
-              {createCustomerMutation.isPending ? 'Saqlanmoqda...' : 'Saqlash'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Add Customer Modal */}
+      <CustomerFormModal
+        open={isAddDialogOpen}
+        onOpenChange={setIsAddDialogOpen}
+        onSubmit={(data) => createCustomerMutation.mutate(data)}
+        isLoading={createCustomerMutation.isPending}
+        mode="create"
+      />
 
       {/* Customer Detail Dialog */}
       <Dialog open={isDetailDialogOpen} onOpenChange={setIsDetailDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <CreditCard className="h-5 w-5" />
@@ -424,87 +404,225 @@ const NasiyaCustomers = () => {
           </DialogHeader>
           {selectedCustomer && (
             <div className="space-y-6">
-              {/* Customer Info */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm text-muted-foreground">Telefon</p>
-                  <p className="font-medium">{selectedCustomer.phone}</p>
+              {/* Warning if not active */}
+              {selectedCustomer.status !== 'active' && (
+                <div className="flex items-center gap-2 p-3 bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 rounded-lg">
+                  <AlertTriangle className="h-5 w-5" />
+                  <span>Bu mijoz {selectedCustomer.status === 'pending' ? 'tasdiqlash kutilmoqda' : 'bloklangan'}. Shartnoma yaratib bo'lmaydi.</span>
                 </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Manzil</p>
-                  <p className="font-medium">{selectedCustomer.city}, {selectedCustomer.address || '-'}</p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Pasport</p>
-                  <p className="font-medium">
-                    {selectedCustomer.passport_series} {selectedCustomer.passport_number || '-'}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">Ro'yxatdan o'tgan</p>
-                  <p className="font-medium">
-                    {format(new Date(selectedCustomer.created_at), 'dd.MM.yyyy')}
-                  </p>
+              )}
+
+              {/* Identity Info */}
+              <div>
+                <h4 className="font-medium mb-3 text-sm text-muted-foreground">SHAXSIY MA'LUMOTLAR</h4>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Telefon</p>
+                    <p className="font-medium">{selectedCustomer.phone}</p>
+                  </div>
+                  {selectedCustomer.secondary_phone && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Qo'shimcha telefon</p>
+                      <p className="font-medium">{selectedCustomer.secondary_phone}</p>
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-sm text-muted-foreground">Tug'ilgan sana</p>
+                    <p className="font-medium">
+                      {selectedCustomer.date_of_birth 
+                        ? format(new Date(selectedCustomer.date_of_birth), 'dd.MM.yyyy')
+                        : '-'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Pasport</p>
+                    <p className="font-medium">
+                      {selectedCustomer.passport_series} {selectedCustomer.passport_number || '-'}
+                    </p>
+                  </div>
+                  {selectedCustomer.passport_issue_date && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Pasport berilgan</p>
+                      <p className="font-medium">
+                        {format(new Date(selectedCustomer.passport_issue_date), 'dd.MM.yyyy')}
+                      </p>
+                    </div>
+                  )}
+                  {selectedCustomer.passport_issuing_authority && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Bergan organ</p>
+                      <p className="font-medium">{selectedCustomer.passport_issuing_authority}</p>
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-sm text-muted-foreground">Manzil</p>
+                    <p className="font-medium">{selectedCustomer.city}, {selectedCustomer.address || '-'}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Uy-joy turi</p>
+                    <p className="font-medium">{getHousingLabel(selectedCustomer.housing_type)}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Ro'yxatdan o'tgan</p>
+                    <p className="font-medium">
+                      {format(new Date(selectedCustomer.created_at), 'dd.MM.yyyy')}
+                    </p>
+                  </div>
                 </div>
               </div>
 
-              {/* Debt Summary */}
-              <div className="grid grid-cols-3 gap-4">
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardDescription>Jami qarz</CardDescription>
-                    <CardTitle className="text-xl">{formatPrice(Number(selectedCustomer.total_debt))}</CardTitle>
-                  </CardHeader>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardDescription>To'langan</CardDescription>
-                    <CardTitle className="text-xl text-green-600">
-                      {formatPrice(Number(selectedCustomer.total_paid))}
-                    </CardTitle>
-                  </CardHeader>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardDescription>Qolgan qarz</CardDescription>
-                    <CardTitle className="text-xl text-red-600">
-                      {formatPrice(Number(selectedCustomer.remaining_debt))}
-                    </CardTitle>
-                  </CardHeader>
-                </Card>
+              {/* Financial Info */}
+              <div>
+                <h4 className="font-medium mb-3 text-sm text-muted-foreground">MOLIYAVIY MA'LUMOTLAR</h4>
+                <div className="grid grid-cols-3 gap-4 mb-4">
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardDescription>Kredit limiti</CardDescription>
+                      <CardTitle className="text-xl">
+                        {selectedCustomer.credit_limit ? formatPrice(Number(selectedCustomer.credit_limit)) : '-'}
+                      </CardTitle>
+                    </CardHeader>
+                  </Card>
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardDescription>Maks. muddat</CardDescription>
+                      <CardTitle className="text-xl">
+                        {selectedCustomer.max_credit_duration_months || 12} oy
+                      </CardTitle>
+                    </CardHeader>
+                  </Card>
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardDescription>Boshlang'ich to'lov</CardDescription>
+                      <CardTitle className="text-xl">
+                        {selectedCustomer.initial_payment_percentage || 20}%
+                      </CardTitle>
+                    </CardHeader>
+                  </Card>
+                </div>
+                <div className="grid grid-cols-3 gap-4">
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardDescription>Jami qarz</CardDescription>
+                      <CardTitle className="text-xl">{formatPrice(Number(selectedCustomer.total_debt))}</CardTitle>
+                    </CardHeader>
+                  </Card>
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardDescription>To'langan</CardDescription>
+                      <CardTitle className="text-xl text-green-600">
+                        {formatPrice(Number(selectedCustomer.total_paid))}
+                      </CardTitle>
+                    </CardHeader>
+                  </Card>
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardDescription>Qolgan qarz</CardDescription>
+                      <CardTitle className="text-xl text-red-600">
+                        {formatPrice(Number(selectedCustomer.remaining_debt))}
+                      </CardTitle>
+                    </CardHeader>
+                  </Card>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-4">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Risk darajasi</p>
+                    <Badge variant={getRiskBadgeVariant(selectedCustomer.risk_level)}>
+                      {getRiskLabel(selectedCustomer.risk_level)}
+                    </Badge>
+                  </div>
+                  {selectedCustomer.monthly_income && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Oylik daromad</p>
+                      <p className="font-medium">{formatPrice(Number(selectedCustomer.monthly_income))}</p>
+                    </div>
+                  )}
+                </div>
               </div>
+
+              {/* Work Info */}
+              {(selectedCustomer.workplace || selectedCustomer.position) && (
+                <div>
+                  <h4 className="font-medium mb-3 text-sm text-muted-foreground">ISH JOYI</h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    {selectedCustomer.workplace && (
+                      <div>
+                        <p className="text-sm text-muted-foreground">Ish joyi</p>
+                        <p className="font-medium">{selectedCustomer.workplace}</p>
+                      </div>
+                    )}
+                    {selectedCustomer.position && (
+                      <div>
+                        <p className="text-sm text-muted-foreground">Lavozimi</p>
+                        <p className="font-medium">{selectedCustomer.position}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Guarantor Info */}
+              {selectedCustomer.guarantor_full_name && (
+                <div>
+                  <h4 className="font-medium mb-3 text-sm text-muted-foreground">KAFIL MA'LUMOTLARI</h4>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Ismi</p>
+                      <p className="font-medium">{selectedCustomer.guarantor_full_name}</p>
+                    </div>
+                    {selectedCustomer.guarantor_phone && (
+                      <div>
+                        <p className="text-sm text-muted-foreground">Telefon</p>
+                        <p className="font-medium">{selectedCustomer.guarantor_phone}</p>
+                      </div>
+                    )}
+                    {selectedCustomer.guarantor_address && (
+                      <div>
+                        <p className="text-sm text-muted-foreground">Manzil</p>
+                        <p className="font-medium">{selectedCustomer.guarantor_address}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Notes */}
+              {selectedCustomer.notes && (
+                <div>
+                  <h4 className="font-medium mb-2 text-sm text-muted-foreground">IZOH</h4>
+                  <p className="text-sm">{selectedCustomer.notes}</p>
+                </div>
+              )}
 
               {/* Contracts */}
               <div>
-                <h4 className="font-medium mb-2">Shartnomalar</h4>
-                {customerContracts?.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Shartnomalar mavjud emas</p>
-                ) : (
+                <h4 className="font-medium mb-3 text-sm text-muted-foreground">SHARTNOMALAR</h4>
+                {customerContracts && customerContracts.length > 0 ? (
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Shartnoma №</TableHead>
-                        <TableHead>Summa</TableHead>
-                        <TableHead>Qolgan</TableHead>
+                        <TableHead>Sana</TableHead>
+                        <TableHead className="text-right">Summa</TableHead>
+                        <TableHead className="text-right">Qoldiq</TableHead>
                         <TableHead>Holat</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {customerContracts?.map((contract: any) => (
+                      {customerContracts.map((contract: any) => (
                         <TableRow key={contract.id}>
-                          <TableCell className="font-mono">{contract.contract_number}</TableCell>
-                          <TableCell>{formatPrice(Number(contract.total_amount))}</TableCell>
-                          <TableCell className="text-red-600">
+                          <TableCell className="font-medium">{contract.contract_number}</TableCell>
+                          <TableCell>{format(new Date(contract.created_at), 'dd.MM.yyyy')}</TableCell>
+                          <TableCell className="text-right">{formatPrice(Number(contract.total_amount))}</TableCell>
+                          <TableCell className="text-right text-red-600">
                             {formatPrice(Number(contract.remaining_amount))}
                           </TableCell>
                           <TableCell>
-                            <Badge 
-                              variant={
-                                contract.status === 'closed' ? 'secondary' : 
-                                contract.status === 'overdue' ? 'destructive' : 'default'
-                              }
-                            >
-                              {contract.status === 'active' ? 'Faol' : 
+                            <Badge variant={
+                              contract.status === 'closed' ? 'default' :
+                              contract.status === 'overdue' ? 'destructive' : 'secondary'
+                            }>
+                              {contract.status === 'active' ? 'Faol' :
                                contract.status === 'closed' ? 'Yopilgan' : 'Muddati o\'tgan'}
                             </Badge>
                           </TableCell>
@@ -512,6 +630,8 @@ const NasiyaCustomers = () => {
                       ))}
                     </TableBody>
                   </Table>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Shartnomalar yo'q</p>
                 )}
               </div>
             </div>
