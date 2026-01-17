@@ -53,6 +53,7 @@ import {
   XCircle,
   History,
   Briefcase,
+  Package,
   Shield,
   RotateCcw,
   Ban
@@ -125,6 +126,16 @@ interface Payment {
   confirmed_by: string | null;
 }
 
+interface OrderItem {
+  id: string;
+  product_id: string;
+  product_name: string;
+  product_sku: string;
+  quantity: number;
+  price: number;
+  subtotal: number;
+}
+
 interface PaymentScheduleItem {
   id: string;
   contract_id: string;
@@ -151,6 +162,7 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
   const [activeTab, setActiveTab] = useState('overview');
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
   const [isCreateContractOpen, setIsCreateContractOpen] = useState(false);
+  const [isProductReturnOpen, setIsProductReturnOpen] = useState(false);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
   const [contractToCancel, setContractToCancel] = useState<Contract | null>(null);
   const [isCancellationDialogOpen, setIsCancellationDialogOpen] = useState(false);
@@ -166,6 +178,14 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
   const [newContractInitialPayment, setNewContractInitialPayment] = useState('');
   const [newContractDuration, setNewContractDuration] = useState('12');
   const [newContractNotes, setNewContractNotes] = useState('');
+
+  // Product return form state
+  const [returnContractId, setReturnContractId] = useState('');
+  const [returnOrderItemId, setReturnOrderItemId] = useState('');
+  const [returnQuantity, setReturnQuantity] = useState(1);
+  const [returnReason, setReturnReason] = useState('defect');
+  const [returnReasonDetails, setReturnReasonDetails] = useState('');
+  const [selectedOrderItem, setSelectedOrderItem] = useState<OrderItem | null>(null);
 
   // Fetch contracts
   const { data: contracts, refetch: refetchContracts } = useQuery({
@@ -216,6 +236,26 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
       return data as PaymentScheduleItem[];
     },
     enabled: !!customer && !!contracts && contracts.length > 0 && open,
+  });
+
+  // Fetch order items for product return (from contracts that have order_id)
+  const { data: contractOrderItems, refetch: refetchContractOrderItems } = useQuery({
+    queryKey: ['customer-contract-order-items', returnContractId],
+    queryFn: async () => {
+      if (!returnContractId) return [];
+      
+      // Find the contract and get its order_id
+      const contract = contracts?.find(c => c.id === returnContractId);
+      if (!contract?.order_id) return [];
+      
+      const { data, error } = await supabase
+        .from('order_items')
+        .select('id, product_id, product_name, product_sku, quantity, price, subtotal')
+        .eq('order_id', contract.order_id);
+      if (error) throw error;
+      return data as OrderItem[];
+    },
+    enabled: !!returnContractId && !!contracts,
   });
 
   // Fetch audit log
@@ -402,6 +442,96 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
     },
   });
 
+  // Product return mutation
+  const createProductReturnMutation = useMutation({
+    mutationFn: async () => {
+      if (!customer || !returnContractId || !returnOrderItemId || !selectedOrderItem) {
+        throw new Error('Barcha maydonlarni to\'ldiring');
+      }
+
+      const contract = contracts?.find(c => c.id === returnContractId);
+      if (!contract?.order_id) throw new Error('Shartnomaga bog\'langan buyurtma topilmadi');
+
+      const returnAmount = selectedOrderItem.price * returnQuantity;
+
+      // Create product return record
+      const { data: returnData, error: returnError } = await supabase
+        .from('product_returns')
+        .insert({
+          order_id: contract.order_id,
+          order_item_id: returnOrderItemId,
+          product_id: selectedOrderItem.product_id,
+          quantity: returnQuantity,
+          return_amount: returnAmount,
+          reason: returnReason,
+          reason_details: returnReasonDetails || null,
+          status: 'approved', // Auto-approve since admin is doing this
+          processed_by: (await supabase.auth.getUser()).data.user?.id,
+          processed_at: new Date().toISOString(),
+        })
+        .select()
+        .single();
+
+      if (returnError) throw returnError;
+
+      // Restore inventory - first get current quantity, then update
+      const { data: productData } = await supabase
+        .from('products')
+        .select('quantity')
+        .eq('id', selectedOrderItem.product_id)
+        .single();
+
+      if (productData) {
+        await supabase
+          .from('products')
+          .update({ quantity: productData.quantity + returnQuantity })
+          .eq('id', selectedOrderItem.product_id);
+      }
+
+      // Add stock movement record
+      await supabase
+        .from('stock_movements')
+        .insert({
+          product_id: selectedOrderItem.product_id,
+          movement_type: 'in',
+          quantity: returnQuantity,
+          reason_in: 'returned_product',
+          comment: `Mahsulot qaytarildi: ${returnReason}. Shartnoma: ${contract.contract_number}`,
+        });
+
+      // Update contract remaining amount
+      const newRemainingAmount = Math.max(0, Number(contract.remaining_amount) - returnAmount);
+      await supabase
+        .from('nasiya_contracts')
+        .update({ remaining_amount: newRemainingAmount })
+        .eq('id', returnContractId);
+
+      // Update customer debt
+      await supabase
+        .from('customers')
+        .update({
+          total_debt: Math.max(0, Number(customer.total_debt) - returnAmount),
+          remaining_debt: Math.max(0, Number(customer.remaining_debt) - returnAmount),
+        })
+        .eq('id', customer.id);
+
+      return returnData;
+    },
+    onSuccess: () => {
+      toast.success('Mahsulot qaytarildi. Inventar va qarz yangilandi.');
+      setIsProductReturnOpen(false);
+      resetProductReturnForm();
+      refetchContracts();
+      queryClient.invalidateQueries({ queryKey: ['nasiya-customers'] });
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+      queryClient.invalidateQueries({ queryKey: ['product-returns'] });
+      onCustomerUpdated?.();
+    },
+    onError: (error: any) => {
+      toast.error('Xatolik: ' + error.message);
+    },
+  });
+
   const resetPaymentForm = () => {
     setPaymentContractId('');
     setPaymentAmount('');
@@ -414,6 +544,31 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
     setNewContractInitialPayment('');
     setNewContractDuration('12');
     setNewContractNotes('');
+  };
+
+  const resetProductReturnForm = () => {
+    setReturnContractId('');
+    setReturnOrderItemId('');
+    setReturnQuantity(1);
+    setReturnReason('defect');
+    setReturnReasonDetails('');
+    setSelectedOrderItem(null);
+  };
+
+  const handleReturnContractChange = (contractId: string) => {
+    setReturnContractId(contractId);
+    setReturnOrderItemId('');
+    setSelectedOrderItem(null);
+    setReturnQuantity(1);
+  };
+
+  const handleReturnItemChange = (itemId: string) => {
+    const item = contractOrderItems?.find(i => i.id === itemId);
+    if (item) {
+      setReturnOrderItemId(itemId);
+      setSelectedOrderItem(item);
+      setReturnQuantity(1);
+    }
   };
 
   const formatPrice = (price: number) => {
@@ -1313,7 +1468,7 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                     </CardContent>
                   </Card>
 
-                  {/* Product Return placeholder */}
+                  {/* Product Return */}
                   <Card className="col-span-2">
                     <CardHeader>
                       <CardTitle className="text-base flex items-center gap-2">
@@ -1325,9 +1480,14 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <Button variant="outline" className="w-full" disabled>
+                      <Button 
+                        variant="outline" 
+                        className="w-full"
+                        onClick={() => setIsProductReturnOpen(true)}
+                        disabled={!contracts || contracts.filter(c => c.status === 'active' && c.order_id).length === 0}
+                      >
                         <RotateCcw className="h-4 w-4 mr-2" />
-                        Qaytarishni ro'yxatga olish (tez kunda)
+                        Qaytarishni ro'yxatga olish
                       </Button>
                     </CardContent>
                   </Card>
@@ -1353,6 +1513,142 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
           onCustomerUpdated?.();
         }}
       />
+
+      {/* Product Return Dialog */}
+      {isProductReturnOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <Card className="w-full max-w-md mx-4">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <RotateCcw className="h-5 w-5" />
+                Mahsulot qaytarish
+              </CardTitle>
+              <CardDescription>Mijoz: {customer.full_name}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <label className="text-sm font-medium">Shartnoma *</label>
+                <Select value={returnContractId} onValueChange={handleReturnContractChange}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Shartnomani tanlang" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {contracts?.filter(c => c.status === 'active' && c.order_id).map(contract => (
+                      <SelectItem key={contract.id} value={contract.id}>
+                        {contract.contract_number} - {formatPrice(Number(contract.total_amount))}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {returnContractId && contractOrderItems && contractOrderItems.length > 0 && (
+                <div>
+                  <label className="text-sm font-medium">Mahsulot *</label>
+                  <Select value={returnOrderItemId} onValueChange={handleReturnItemChange}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Mahsulotni tanlang" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {contractOrderItems.map((item) => (
+                        <SelectItem key={item.id} value={item.id}>
+                          <div className="flex items-center gap-2">
+                            <Package className="h-4 w-4" />
+                            {item.product_name} ({item.quantity} dona) - {formatPrice(item.price)}
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {returnContractId && (!contractOrderItems || contractOrderItems.length === 0) && (
+                <div className="text-sm text-muted-foreground text-center py-4">
+                  Bu shartnomaga bog'langan mahsulotlar topilmadi
+                </div>
+              )}
+
+              {selectedOrderItem && (
+                <>
+                  <div>
+                    <label className="text-sm font-medium">
+                      Qaytariladigan miqdor (max: {selectedOrderItem.quantity})
+                    </label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={selectedOrderItem.quantity}
+                      value={returnQuantity}
+                      onChange={(e) => {
+                        const qty = Number(e.target.value);
+                        if (qty >= 1 && qty <= selectedOrderItem.quantity) {
+                          setReturnQuantity(qty);
+                        }
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium">Sabab *</label>
+                    <Select value={returnReason} onValueChange={setReturnReason}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="defect">Nuqson (Brak)</SelectItem>
+                        <SelectItem value="wrong_product">Noto'g'ri mahsulot</SelectItem>
+                        <SelectItem value="incomplete">To'liq emas</SelectItem>
+                        <SelectItem value="customer_request">Mijoz so'rovi</SelectItem>
+                        <SelectItem value="other">Boshqa</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium">Qo'shimcha izoh</label>
+                    <Textarea
+                      value={returnReasonDetails}
+                      onChange={(e) => setReturnReasonDetails(e.target.value)}
+                      placeholder="Ixtiyoriy tafsilotlar..."
+                      rows={2}
+                    />
+                  </div>
+
+                  <div className="p-3 bg-amber-50 dark:bg-amber-950/20 rounded-lg border border-amber-200 dark:border-amber-900">
+                    <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
+                      Qaytariladigan summa: {formatPrice(selectedOrderItem.price * returnQuantity)}
+                    </p>
+                    <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
+                      Bu summa mijoz qarzidan ayriladi va inventarga qaytariladi.
+                    </p>
+                  </div>
+                </>
+              )}
+
+              <div className="flex gap-2 pt-2">
+                <Button 
+                  variant="outline" 
+                  className="flex-1"
+                  onClick={() => {
+                    setIsProductReturnOpen(false);
+                    resetProductReturnForm();
+                  }}
+                >
+                  Bekor qilish
+                </Button>
+                <Button 
+                  className="flex-1"
+                  onClick={() => createProductReturnMutation.mutate()}
+                  disabled={createProductReturnMutation.isPending || !selectedOrderItem}
+                >
+                  {createProductReturnMutation.isPending ? 'Qaytarilmoqda...' : 'Qaytarish'}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </Dialog>
   );
 };
