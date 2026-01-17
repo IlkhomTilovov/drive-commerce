@@ -15,7 +15,9 @@ import {
   TrendingUp,
   ChevronRight,
   Activity,
-  Calendar
+  Calendar,
+  UserPlus,
+  Clock
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -119,6 +121,20 @@ const Dashboard: React.FC = () => {
         outOfStockCount: outOfStockProducts.length,
         totalValue,
       };
+    },
+  });
+
+  // Pending customers count
+  const { data: pendingCustomersCount } = useQuery({
+    queryKey: ['pending-customers-count'],
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from('customers')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending');
+      
+      if (error) throw error;
+      return count || 0;
     },
   });
 
@@ -324,6 +340,37 @@ const Dashboard: React.FC = () => {
       </Helmet>
 
       <div className="space-y-6">
+        {/* Pending Customers Alert Banner */}
+        {pendingCustomersCount && pendingCustomersCount > 0 && (
+          <Card 
+            className="border-2 border-amber-500/50 bg-gradient-to-r from-amber-500/10 to-amber-500/5 cursor-pointer hover:shadow-lg transition-all"
+            onClick={() => navigate('/admin/nasiya/pending')}
+          >
+            <CardContent className="flex items-center justify-between p-4">
+              <div className="flex items-center gap-4">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500/20 animate-pulse">
+                  <UserPlus className="h-6 w-6 text-amber-600" />
+                </div>
+                <div>
+                  <p className="font-semibold text-amber-800 dark:text-amber-300">
+                    {pendingCustomersCount} ta mijoz tasdiqlash kutmoqda
+                  </p>
+                  <p className="text-sm text-amber-600 dark:text-amber-400">
+                    Yangi ro'yxatdan o'tgan mijozlarni ko'rish va tasdiqlash
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300 gap-1">
+                  <Clock className="h-3 w-3" />
+                  Kutilmoqda
+                </Badge>
+                <ChevronRight className="h-5 w-5 text-amber-500" />
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <div className="flex items-center justify-between">
           <div>
             <h1 className="font-display text-3xl font-bold">Dashboard</h1>
