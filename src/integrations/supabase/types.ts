@@ -589,7 +589,10 @@ export type Database = {
         }[]
       }
       has_admin_role: { Args: { _user_id: string }; Returns: boolean }
+      is_director: { Args: { _user_id: string }; Returns: boolean }
+      is_seller: { Args: { _user_id: string }; Returns: boolean }
       is_super_admin: { Args: { _user_id: string }; Returns: boolean }
+      is_warehouse_manager: { Args: { _user_id: string }; Returns: boolean }
     }
     Enums: {
       app_role: "admin" | "moderator" | "super_admin"
