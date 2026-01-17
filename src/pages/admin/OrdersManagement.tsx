@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
-import { Eye, Search, X, Calendar, Banknote, CreditCard } from 'lucide-react';
+import { Eye, Search, X, Calendar, Banknote, CreditCard, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,10 +23,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import CreateOrderModal from '@/components/admin/CreateOrderModal';
 
 const statusConfig: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
   new: { label: 'Yangi', variant: 'default' },
   processing: { label: "Ko'rib chiqilmoqda", variant: 'secondary' },
+  confirmed: { label: 'Tasdiqlangan', variant: 'default' },
   completed: { label: 'Yakunlangan', variant: 'outline' },
   cancelled: { label: 'Bekor qilingan', variant: 'destructive' },
 };
@@ -38,6 +40,7 @@ const OrdersManagement: React.FC = () => {
   const [searchOrderId, setSearchOrderId] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
   const { data: orders, isLoading } = useQuery({
     queryKey: ['admin-orders', statusFilter, paymentFilter, searchPhone, searchOrderId, dateFrom, dateTo],
@@ -95,9 +98,15 @@ const OrdersManagement: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold">Buyurtmalar</h1>
-        <p className="text-muted-foreground">Barcha buyurtmalarni boshqaring</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Buyurtmalar</h1>
+          <p className="text-muted-foreground">Barcha buyurtmalarni boshqaring</p>
+        </div>
+        <Button onClick={() => setIsCreateModalOpen(true)}>
+          <Plus className="mr-2 h-4 w-4" />
+          Buyurtma yaratish
+        </Button>
       </div>
 
       {/* Filters */}
@@ -117,6 +126,7 @@ const OrdersManagement: React.FC = () => {
                   <SelectItem value="all">Barcha statuslar</SelectItem>
                   <SelectItem value="new">Yangi</SelectItem>
                   <SelectItem value="processing">Ko'rib chiqilmoqda</SelectItem>
+                  <SelectItem value="confirmed">Tasdiqlangan</SelectItem>
                   <SelectItem value="completed">Yakunlangan</SelectItem>
                   <SelectItem value="cancelled">Bekor qilingan</SelectItem>
                 </SelectContent>
@@ -280,6 +290,11 @@ const OrdersManagement: React.FC = () => {
           </Table>
         </CardContent>
       </Card>
+
+      <CreateOrderModal
+        open={isCreateModalOpen}
+        onOpenChange={setIsCreateModalOpen}
+      />
     </div>
   );
 };

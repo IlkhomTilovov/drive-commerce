@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
-import { ArrowLeft, Package, MapPin, User, Phone, Mail, MessageSquare, CreditCard, FileText, Calendar, Banknote } from 'lucide-react';
+import { ArrowLeft, Package, MapPin, User, Phone, Mail, MessageSquare, CreditCard, FileText, Calendar, Banknote, RotateCcw, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,11 +23,22 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 
 const statusConfig: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
   new: { label: 'Yangi', variant: 'default' },
   processing: { label: "Ko'rib chiqilmoqda", variant: 'secondary' },
+  confirmed: { label: 'Tasdiqlangan', variant: 'default' },
   completed: { label: 'Yakunlangan', variant: 'outline' },
   cancelled: { label: 'Bekor qilingan', variant: 'destructive' },
 };
@@ -36,12 +47,14 @@ const contractStatusConfig: Record<string, { label: string; variant: 'default' |
   active: { label: 'Faol', variant: 'default' },
   closed: { label: 'Yopilgan', variant: 'outline' },
   overdue: { label: 'Muddati o\'tgan', variant: 'destructive' },
+  cancelled: { label: 'Bekor qilingan', variant: 'destructive' },
 };
 
 const OrderDetail: React.FC = () => {
   const { orderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
 
   const { data: order, isLoading } = useQuery({
     queryKey: ['admin-order', orderId],
@@ -109,23 +122,74 @@ const OrderDetail: React.FC = () => {
     enabled: !!nasiyaContract?.id,
   });
 
+  // Status update with inventory management
   const updateStatusMutation = useMutation({
     mutationFn: async (newStatus: string) => {
+      const currentStatus = order?.status;
+      
+      // If cancelling, restore inventory
+      if (newStatus === 'cancelled' && currentStatus !== 'cancelled' && orderItems) {
+        const { data: { user } } = await supabase.auth.getUser();
+        
+        // Restore inventory for each item
+        for (const item of orderItems) {
+          // Create stock_movement for inventory restoration
+          await supabase.from('stock_movements').insert({
+            product_id: item.product_id,
+            movement_type: 'in',
+            quantity: item.quantity,
+            reason_in: 'returned_product',
+            comment: `Buyurtma bekor qilindi: ${orderId}`,
+            created_by: user?.id,
+          });
+        }
+        
+        // If order has nasiya contract, cancel it too
+        if (nasiyaContract && nasiyaContract.status !== 'cancelled') {
+          await supabase.from('nasiya_contracts').update({
+            status: 'cancelled',
+            cancellation_reason: 'Buyurtma bekor qilindi',
+            cancelled_at: new Date().toISOString(),
+            cancelled_by: user?.id,
+          }).eq('id', nasiyaContract.id);
+        }
+      }
+
+      // Update order status
       const { error } = await supabase
         .from('orders')
         .update({ status: newStatus })
         .eq('id', orderId);
       if (error) throw error;
     },
-    onSuccess: () => {
+    onSuccess: (_, newStatus) => {
       queryClient.invalidateQueries({ queryKey: ['admin-order', orderId] });
+      queryClient.invalidateQueries({ queryKey: ['admin-order-items', orderId] });
+      queryClient.invalidateQueries({ queryKey: ['admin-order-contract', orderId] });
       queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
-      toast.success('Status yangilandi');
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+      queryClient.invalidateQueries({ queryKey: ['unified-dashboard'] });
+      
+      if (newStatus === 'cancelled') {
+        toast.success('Buyurtma bekor qilindi. Inventar tiklandi.');
+      } else {
+        toast.success('Status yangilandi');
+      }
+      setCancelDialogOpen(false);
     },
-    onError: () => {
-      toast.error('Xatolik yuz berdi');
+    onError: (error: any) => {
+      toast.error(error.message || 'Xatolik yuz berdi');
     },
   });
+
+  // Handle status change with confirmation for cancellation
+  const handleStatusChange = (newStatus: string) => {
+    if (newStatus === 'cancelled') {
+      setCancelDialogOpen(true);
+    } else {
+      updateStatusMutation.mutate(newStatus);
+    }
+  };
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('uz-UZ').format(price) + " so'm";
@@ -245,13 +309,19 @@ const OrderDetail: React.FC = () => {
       {/* Status Management */}
       <Card>
         <CardHeader>
-          <CardTitle>Status boshqaruvi</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            Status boshqaruvi
+            {order.status === 'cancelled' && (
+              <Badge variant="destructive" className="ml-2">Bekor qilingan</Badge>
+            )}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex items-center gap-4">
             <Select
               value={order.status}
-              onValueChange={(value) => updateStatusMutation.mutate(value)}
+              onValueChange={handleStatusChange}
+              disabled={order.status === 'cancelled'}
             >
               <SelectTrigger className="w-64">
                 <SelectValue />
@@ -259,14 +329,21 @@ const OrderDetail: React.FC = () => {
               <SelectContent>
                 <SelectItem value="new">Yangi</SelectItem>
                 <SelectItem value="processing">Ko'rib chiqilmoqda</SelectItem>
+                <SelectItem value="confirmed">Tasdiqlangan</SelectItem>
                 <SelectItem value="completed">Yakunlangan</SelectItem>
-                <SelectItem value="cancelled">Bekor qilingan</SelectItem>
+                <SelectItem value="cancelled">Bekor qilish</SelectItem>
               </SelectContent>
             </Select>
             {updateStatusMutation.isPending && (
               <span className="text-sm text-muted-foreground">Saqlanmoqda...</span>
             )}
           </div>
+          {order.status !== 'cancelled' && (
+            <p className="text-xs text-muted-foreground mt-2">
+              <AlertTriangle className="inline h-3 w-3 mr-1" />
+              Buyurtmani bekor qilsangiz, inventar tiklanadi
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -473,6 +550,42 @@ const OrderDetail: React.FC = () => {
           </CardContent>
         </Card>
       )}
+
+      {/* Cancellation Confirmation Dialog */}
+      <AlertDialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              Buyurtmani bekor qilish
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-2">
+              <p>
+                <strong>#{order?.id.slice(0, 8)}</strong> raqamli buyurtmani bekor qilmoqchimisiz?
+              </p>
+              <p className="text-destructive">
+                Bu amal quyidagilarni amalga oshiradi:
+              </p>
+              <ul className="list-disc list-inside text-sm space-y-1">
+                <li>Mahsulotlar inventarga qaytariladi</li>
+                {nasiyaContract && (
+                  <li>Nasiya shartnomasi bekor qilinadi</li>
+                )}
+                <li>Buyurtma statusini o'zgartirib bo'lmaydi</li>
+              </ul>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Bekor qilish</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => updateStatusMutation.mutate('cancelled')}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {updateStatusMutation.isPending ? "Bajarilmoqda..." : "Tasdiqlash"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

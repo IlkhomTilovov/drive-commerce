@@ -13,8 +13,18 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
-import { Search, Plus, Eye, UserCheck, UserX, Phone, MapPin } from 'lucide-react';
+import { Search, Plus, Eye, UserCheck, UserX, Phone, MapPin, Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import CustomerFormModal, { CustomerFormValues } from '@/components/admin/CustomerFormModal';
 import CustomerProfileModal from '@/components/admin/CustomerProfileModal';
@@ -57,6 +67,7 @@ const NasiyaCustomers = () => {
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
+  const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
 
   const { data: customers, isLoading } = useQuery({
     queryKey: ['nasiya-customers', search],
@@ -163,6 +174,56 @@ const NasiyaCustomers = () => {
     },
     onError: (error: any) => {
       toast.error('Xatolik: ' + error.message);
+    },
+  });
+
+  const deleteCustomerMutation = useMutation({
+    mutationFn: async (customerId: string) => {
+      // Check if customer has active contracts
+      const { data: activeContracts } = await supabase
+        .from('nasiya_contracts')
+        .select('id')
+        .eq('customer_id', customerId)
+        .eq('status', 'active')
+        .limit(1);
+
+      if (activeContracts && activeContracts.length > 0) {
+        throw new Error('Bu mijozning faol shartnomasi mavjud. Avval shartnomani yoping.');
+      }
+
+      // Check if customer has remaining debt
+      const { data: customer } = await supabase
+        .from('customers')
+        .select('remaining_debt')
+        .eq('id', customerId)
+        .single();
+
+      if (customer && Number(customer.remaining_debt) > 0) {
+        throw new Error('Bu mijozning qarzi mavjud. Avval qarzni to\'lash kerak.');
+      }
+
+      // Delete related audit logs first
+      await supabase
+        .from('customer_audit_log')
+        .delete()
+        .eq('customer_id', customerId);
+
+      // Delete the customer
+      const { error } = await supabase
+        .from('customers')
+        .delete()
+        .eq('id', customerId);
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['nasiya-customers'] });
+      queryClient.invalidateQueries({ queryKey: ['pending-customers-count'] });
+      toast.success('Mijoz muvaffaqiyatli o\'chirildi');
+      setCustomerToDelete(null);
+    },
+    onError: (error: any) => {
+      toast.error(error.message || 'Xatolik yuz berdi');
     },
   });
 
@@ -346,7 +407,7 @@ const NasiyaCustomers = () => {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-center justify-end gap-1">
                         <Button
                           variant="ghost"
                           size="icon"
@@ -364,6 +425,14 @@ const NasiyaCustomers = () => {
                           ) : (
                             <UserCheck className="h-4 w-4 text-green-500" />
                           )}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setCustomerToDelete(customer)}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
                     </TableCell>
@@ -393,6 +462,29 @@ const NasiyaCustomers = () => {
           queryClient.invalidateQueries({ queryKey: ['nasiya-customers'] });
         }}
       />
+
+      {/* Delete Customer Dialog */}
+      <AlertDialog open={!!customerToDelete} onOpenChange={() => setCustomerToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mijozni o'chirish</AlertDialogTitle>
+            <AlertDialogDescription>
+              <strong>{customerToDelete?.full_name}</strong> nomli mijozni o'chirmoqchimisiz?
+              <br />
+              <span className="text-destructive">Bu amalni qaytarib bo'lmaydi.</span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Bekor qilish</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => customerToDelete && deleteCustomerMutation.mutate(customerToDelete.id)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteCustomerMutation.isPending ? "O'chirilmoqda..." : "O'chirish"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
