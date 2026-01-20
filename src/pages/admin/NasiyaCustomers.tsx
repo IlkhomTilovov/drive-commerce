@@ -24,10 +24,11 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
-import { Search, Plus, Eye, UserCheck, UserX, Phone, MapPin, Trash2 } from 'lucide-react';
+import { Search, Plus, Eye, UserCheck, UserX, Phone, MapPin, Trash2, FileText } from 'lucide-react';
 import { format } from 'date-fns';
 import CustomerFormModal, { CustomerFormValues } from '@/components/admin/CustomerFormModal';
 import CustomerProfileModal from '@/components/admin/CustomerProfileModal';
+import NasiyaContractModal from '@/components/admin/NasiyaContractModal';
 
 interface Customer {
   id: string;
@@ -68,7 +69,8 @@ const NasiyaCustomers = () => {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
   const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
-
+  const [isContractModalOpen, setIsContractModalOpen] = useState(false);
+  const [contractCustomer, setContractCustomer] = useState<Customer | null>(null);
   const { data: customers, isLoading } = useQuery({
     queryKey: ['nasiya-customers', search],
     queryFn: async () => {
@@ -271,10 +273,16 @@ const NasiyaCustomers = () => {
           <h1 className="text-3xl font-bold">Nasiya Mijozlari</h1>
           <p className="text-muted-foreground">Nasiya bo'yicha mijozlarni boshqarish</p>
         </div>
-        <Button onClick={() => setIsAddDialogOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Yangi mijoz
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setIsAddDialogOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" />
+            Yangi mijoz
+          </Button>
+          <Button onClick={() => { setContractCustomer(null); setIsContractModalOpen(true); }}>
+            <FileText className="mr-2 h-4 w-4" />
+            Yangi shartnoma
+          </Button>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -412,18 +420,31 @@ const NasiyaCustomers = () => {
                           variant="ghost"
                           size="icon"
                           onClick={() => handleViewCustomer(customer)}
+                          title="Ko'rish"
                         >
                           <Eye className="h-4 w-4" />
                         </Button>
+                        {customer.status === 'active' && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => { setContractCustomer(customer); setIsContractModalOpen(true); }}
+                            title="Shartnoma yaratish"
+                            className="text-primary hover:text-primary"
+                          >
+                            <FileText className="h-4 w-4" />
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
                           onClick={() => toggleStatusMutation.mutate({ id: customer.id, status: customer.status })}
+                          title={customer.status === 'active' ? 'Bloklash' : 'Faollashtirish'}
                         >
                           {customer.status === 'active' ? (
-                            <UserX className="h-4 w-4 text-red-500" />
+                            <UserX className="h-4 w-4 text-destructive" />
                           ) : (
-                            <UserCheck className="h-4 w-4 text-green-500" />
+                            <UserCheck className="h-4 w-4 text-green-600" />
                           )}
                         </Button>
                         <Button
@@ -431,6 +452,7 @@ const NasiyaCustomers = () => {
                           size="icon"
                           onClick={() => setCustomerToDelete(customer)}
                           className="text-destructive hover:text-destructive"
+                          title="O'chirish"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
@@ -485,6 +507,16 @@ const NasiyaCustomers = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Nasiya Contract Modal */}
+      <NasiyaContractModal
+        open={isContractModalOpen}
+        onOpenChange={setIsContractModalOpen}
+        preselectedCustomer={contractCustomer}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['nasiya-customers'] });
+        }}
+      />
     </div>
   );
 };
