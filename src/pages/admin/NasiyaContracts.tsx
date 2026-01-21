@@ -30,9 +30,18 @@ import {
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { Search, Plus, Eye, FileText, Calendar, DollarSign, Ban } from 'lucide-react';
+import { Search, Plus, Eye, FileText, Calendar, DollarSign, Ban, Package } from 'lucide-react';
 import { format, addMonths } from 'date-fns';
 import ContractCancellationDialog from '@/components/admin/ContractCancellationDialog';
+
+interface OrderItem {
+  id: string;
+  product_name: string;
+  product_sku: string;
+  quantity: number;
+  price: number;
+  subtotal: number;
+}
 
 interface Contract {
   id: string;
@@ -57,6 +66,7 @@ interface Contract {
     full_name: string;
     phone: string;
   };
+  order_items?: OrderItem[];
 }
 
 interface PaymentSchedule {
@@ -105,7 +115,22 @@ const NasiyaContracts = () => {
 
       const { data, error } = await query;
       if (error) throw error;
-      return data as Contract[];
+
+      // Fetch order items for each contract that has an order_id
+      const contractsWithItems = await Promise.all(
+        (data as Contract[]).map(async (contract) => {
+          if (contract.order_id) {
+            const { data: items } = await supabase
+              .from('order_items')
+              .select('id, product_name, product_sku, quantity, price, subtotal')
+              .eq('order_id', contract.order_id);
+            return { ...contract, order_items: items || [] };
+          }
+          return { ...contract, order_items: [] };
+        })
+      );
+
+      return contractsWithItems as Contract[];
     },
   });
 
@@ -340,6 +365,7 @@ const NasiyaContracts = () => {
               <TableRow>
                 <TableHead>Shartnoma №</TableHead>
                 <TableHead>Mijoz</TableHead>
+                <TableHead>Mahsulotlar</TableHead>
                 <TableHead className="text-right">Jami summa</TableHead>
                 <TableHead className="text-right">Qolgan qarz</TableHead>
                 <TableHead>Muddat</TableHead>
@@ -350,13 +376,13 @@ const NasiyaContracts = () => {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8">
+                  <TableCell colSpan={8} className="text-center py-8">
                     Yuklanmoqda...
                   </TableCell>
                 </TableRow>
               ) : contracts?.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                     Shartnomalar topilmadi
                   </TableCell>
                 </TableRow>
@@ -364,12 +390,12 @@ const NasiyaContracts = () => {
                 contracts?.map((contract) => (
                   <TableRow 
                     key={contract.id} 
-                    className={contract.status === 'cancelled' ? 'bg-red-50/50 dark:bg-red-950/20 opacity-75' : ''}
+                    className={contract.status === 'cancelled' ? 'bg-destructive/5 opacity-75' : ''}
                   >
                     <TableCell className="font-mono">
                       {contract.contract_number}
                       {contract.status === 'cancelled' && contract.cancelled_at && (
-                        <p className="text-xs text-red-600 mt-0.5">
+                        <p className="text-xs text-destructive mt-0.5">
                           Bekor qilingan: {format(new Date(contract.cancelled_at), 'dd.MM.yy')}
                         </p>
                       )}
@@ -380,8 +406,32 @@ const NasiyaContracts = () => {
                         <p className="text-sm text-muted-foreground">{contract.customer?.phone}</p>
                       </div>
                     </TableCell>
+                    <TableCell>
+                      {contract.order_items && contract.order_items.length > 0 ? (
+                        <div className="space-y-1">
+                          {contract.order_items.slice(0, 2).map((item, idx) => (
+                            <div key={idx} className="flex items-center gap-1">
+                              <Package className="h-3 w-3 text-muted-foreground" />
+                              <span className="text-sm truncate max-w-[150px]" title={item.product_name}>
+                                {item.product_name}
+                              </span>
+                              <Badge variant="secondary" className="text-xs">
+                                {item.quantity}x
+                              </Badge>
+                            </div>
+                          ))}
+                          {contract.order_items.length > 2 && (
+                            <Badge variant="outline" className="text-xs">
+                              +{contract.order_items.length - 2} ta boshqa
+                            </Badge>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-sm text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
                     <TableCell className="text-right">{formatPrice(Number(contract.total_amount))}</TableCell>
-                    <TableCell className={`text-right font-medium ${contract.status === 'cancelled' ? 'text-muted-foreground line-through' : 'text-red-600'}`}>
+                    <TableCell className={`text-right font-medium ${contract.status === 'cancelled' ? 'text-muted-foreground line-through' : 'text-destructive'}`}>
                       {formatPrice(Number(contract.remaining_amount))}
                     </TableCell>
                     <TableCell>
@@ -523,14 +573,14 @@ const NasiyaContracts = () => {
 
       {/* Contract Detail Dialog */}
       <Dialog open={isDetailDialogOpen} onOpenChange={setIsDetailDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <FileText className="h-5 w-5" />
               Shartnoma: {selectedContract?.contract_number}
             </DialogTitle>
             <DialogDescription>
-              Shartnoma tafsilotlari va to'lov jadvali
+              Shartnoma tafsilotlari, mahsulotlar va to'lov jadvali
             </DialogDescription>
           </DialogHeader>
           {selectedContract && (
@@ -551,6 +601,40 @@ const NasiyaContracts = () => {
                 </div>
               </div>
 
+              {/* Products Section */}
+              {selectedContract.order_items && selectedContract.order_items.length > 0 && (
+                <div>
+                  <h4 className="font-medium mb-3 flex items-center gap-2">
+                    <Package className="h-4 w-4" />
+                    Mahsulotlar ({selectedContract.order_items.length})
+                  </h4>
+                  <div className="border rounded-lg overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Mahsulot</TableHead>
+                          <TableHead>SKU</TableHead>
+                          <TableHead className="text-right">Narx</TableHead>
+                          <TableHead className="text-right">Soni</TableHead>
+                          <TableHead className="text-right">Jami</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {selectedContract.order_items.map((item) => (
+                          <TableRow key={item.id}>
+                            <TableCell className="font-medium">{item.product_name}</TableCell>
+                            <TableCell className="font-mono text-sm">{item.product_sku}</TableCell>
+                            <TableCell className="text-right">{formatPrice(Number(item.price))}</TableCell>
+                            <TableCell className="text-right">{item.quantity} ta</TableCell>
+                            <TableCell className="text-right font-medium">{formatPrice(Number(item.subtotal))}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              )}
+
               {/* Amount Summary */}
               <div className="grid grid-cols-4 gap-4">
                 <Card>
@@ -562,7 +646,7 @@ const NasiyaContracts = () => {
                 <Card>
                   <CardHeader className="pb-2">
                     <CardDescription>Boshlang'ich</CardDescription>
-                    <CardTitle className="text-lg text-green-600">
+                    <CardTitle className="text-lg text-primary">
                       {formatPrice(Number(selectedContract.initial_payment))}
                     </CardTitle>
                   </CardHeader>
@@ -576,7 +660,7 @@ const NasiyaContracts = () => {
                 <Card>
                   <CardHeader className="pb-2">
                     <CardDescription>Qolgan</CardDescription>
-                    <CardTitle className="text-lg text-red-600">
+                    <CardTitle className="text-lg text-destructive">
                       {formatPrice(Number(selectedContract.remaining_amount))}
                     </CardTitle>
                   </CardHeader>
@@ -600,7 +684,7 @@ const NasiyaContracts = () => {
                       <TableRow key={schedule.id}>
                         <TableCell>{format(new Date(schedule.due_date), 'dd.MM.yyyy')}</TableCell>
                         <TableCell className="text-right">{formatPrice(Number(schedule.amount))}</TableCell>
-                        <TableCell className="text-right text-green-600">
+                        <TableCell className="text-right text-primary">
                           {formatPrice(Number(schedule.paid_amount))}
                         </TableCell>
                         <TableCell>

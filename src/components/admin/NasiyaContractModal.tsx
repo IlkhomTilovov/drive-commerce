@@ -14,7 +14,8 @@ import {
   CheckCircle,
   ArrowRight,
   ArrowLeft,
-  AlertCircle
+  AlertCircle,
+  Calendar
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -700,76 +701,21 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
           {/* Step 2: Products */}
           {currentStep === 1 && (
             <div className="space-y-4 py-4">
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <Package className="h-4 w-4" />
-                    Mahsulotlarni tanlang
-                  </CardTitle>
-                  <CardDescription>
-                    Kamida bitta mahsulot tanlanishi shart
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                      placeholder="Nomi yoki SKU bo'yicha qidirish..."
-                      value={productSearch}
-                      onChange={(e) => setProductSearch(e.target.value)}
-                      className="pl-10"
-                    />
-                  </div>
-
-                  <ScrollArea className="h-[200px] border rounded-lg">
-                    <div className="p-2 space-y-1">
-                      {products?.map((product) => {
-                        const isSelected = orderItems.some(item => item.product.id === product.id);
-                        return (
-                          <div
-                            key={product.id}
-                            className={`p-3 rounded-lg cursor-pointer transition-colors flex items-center justify-between ${
-                              isSelected ? 'bg-primary/10 border border-primary/30' : 'hover:bg-muted border border-transparent'
-                            }`}
-                            onClick={() => addProduct(product)}
-                          >
-                            <div>
-                              <p className="font-medium">{product.name_uz}</p>
-                              <div className="flex items-center gap-2 mt-1">
-                                <span className="text-xs text-muted-foreground">{product.sku}</span>
-                                <Badge variant="outline" className="text-xs">
-                                  {product.quantity} ta
-                                </Badge>
-                              </div>
-                            </div>
-                            <div className="text-right">
-                              <span className="font-semibold text-primary">
-                                {formatPrice(product.selling_price)}
-                              </span>
-                              {isSelected && (
-                                <Badge className="ml-2">Tanlangan</Badge>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </ScrollArea>
-                </CardContent>
-              </Card>
-
-              {/* Selected Items */}
+              {/* Selected Items - Show at top for visibility */}
               {orderItems.length > 0 && (
-                <Card>
+                <Card className="border-primary/30">
                   <CardHeader className="pb-3">
-                    <CardTitle className="text-base">Tanlangan mahsulotlar ({orderItems.length})</CardTitle>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <CheckCircle className="h-4 w-4 text-primary" />
+                      Tanlangan mahsulotlar ({orderItems.length})
+                    </CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <div className="space-y-2">
+                    <div className="space-y-2 max-h-[200px] overflow-y-auto">
                       {orderItems.map((item) => (
-                        <div key={item.product.id} className="flex items-center justify-between p-3 border rounded-lg">
-                          <div className="flex-1">
-                            <p className="font-medium">{item.product.name_uz}</p>
+                        <div key={item.product.id} className="flex items-center justify-between p-3 border rounded-lg bg-primary/5">
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium truncate">{item.product.name_uz}</p>
                             <p className="text-sm text-muted-foreground">{item.product.sku}</p>
                           </div>
                           <div className="flex items-center gap-3">
@@ -815,6 +761,73 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
                   </CardContent>
                 </Card>
               )}
+
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Package className="h-4 w-4" />
+                    Mahsulotlarni tanlang
+                  </CardTitle>
+                  <CardDescription>
+                    Kamida bitta mahsulot tanlanishi shart
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Nomi yoki SKU bo'yicha qidirish..."
+                      value={productSearch}
+                      onChange={(e) => setProductSearch(e.target.value)}
+                      className="pl-10"
+                    />
+                  </div>
+
+                  {/* Product list with proper scrolling - max 450px height */}
+                  <div className="border rounded-lg max-h-[450px] overflow-y-auto">
+                    <div className="p-2 space-y-1">
+                      {products?.map((product) => {
+                        const isSelected = orderItems.some(item => item.product.id === product.id);
+                        const selectedItem = orderItems.find(item => item.product.id === product.id);
+                        return (
+                          <div
+                            key={product.id}
+                            className={`p-3 rounded-lg cursor-pointer transition-colors flex items-center justify-between ${
+                              isSelected ? 'bg-primary/10 border border-primary/30' : 'hover:bg-muted border border-transparent'
+                            }`}
+                            onClick={() => addProduct(product)}
+                          >
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium truncate">{product.name_uz}</p>
+                              <div className="flex items-center gap-2 mt-1">
+                                <span className="text-xs text-muted-foreground font-mono">{product.sku}</span>
+                                <Badge variant="outline" className="text-xs">
+                                  Zaxira: {product.quantity} ta
+                                </Badge>
+                              </div>
+                            </div>
+                            <div className="text-right flex items-center gap-2">
+                              <span className="font-semibold text-primary">
+                                {formatPrice(product.selling_price)}
+                              </span>
+                              {isSelected && (
+                                <Badge className="bg-green-600">
+                                  {selectedItem?.quantity} ta
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {products?.length === 0 && (
+                        <div className="text-center py-8 text-muted-foreground">
+                          Mahsulot topilmadi
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
 
               {orderItems.length === 0 && (
                 <div className="flex items-center gap-2 p-4 bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 rounded-lg">
@@ -877,13 +890,36 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
                 </CardContent>
               </Card>
 
-              {/* Summary Card */}
+              {/* Auto-calculated dates and summary */}
               <Card className="border-primary/30 bg-primary/5">
                 <CardHeader className="pb-3">
-                  <CardTitle className="text-base">To'lov jadvali</CardTitle>
+                  <CardTitle className="text-base">Shartnoma tafsilotlari</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
+                    {/* Auto-calculated dates - READ ONLY */}
+                    <div className="grid grid-cols-2 gap-4 pb-3 border-b">
+                      <div>
+                        <p className="text-sm text-muted-foreground">Boshlanish sanasi</p>
+                        <p className="font-semibold flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-muted-foreground" />
+                          {new Date().toLocaleDateString('uz-UZ')}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-sm text-muted-foreground">Tugash sanasi</p>
+                        <p className="font-semibold flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-muted-foreground" />
+                          {(() => {
+                            const endDate = new Date();
+                            endDate.setMonth(endDate.getMonth() + durationMonths);
+                            return endDate.toLocaleDateString('uz-UZ');
+                          })()}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Financial summary */}
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Jami summa:</span>
                       <span className="font-semibold">{formatPrice(totalAmount)}</span>
