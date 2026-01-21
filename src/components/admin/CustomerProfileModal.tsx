@@ -111,6 +111,7 @@ interface Contract {
   cancelled_by?: string | null;
   cancelled_at?: string | null;
   refundable_amount?: number;
+  order_items?: OrderItem[];
 }
 
 interface Payment {
@@ -187,7 +188,7 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
   const [returnReasonDetails, setReturnReasonDetails] = useState('');
   const [selectedOrderItem, setSelectedOrderItem] = useState<OrderItem | null>(null);
 
-  // Fetch contracts
+  // Fetch contracts with order items
   const { data: contracts, refetch: refetchContracts } = useQuery({
     queryKey: ['customer-contracts-full', customer?.id],
     queryFn: async () => {
@@ -198,7 +199,22 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
         .eq('customer_id', customer.id)
         .order('created_at', { ascending: false });
       if (error) throw error;
-      return data as Contract[];
+
+      // Fetch order items for each contract that has an order_id
+      const contractsWithItems = await Promise.all(
+        (data as Contract[]).map(async (contract) => {
+          if (contract.order_id) {
+            const { data: items } = await supabase
+              .from('order_items')
+              .select('id, product_id, product_name, product_sku, quantity, price, subtotal')
+              .eq('order_id', contract.order_id);
+            return { ...contract, order_items: items || [] };
+          }
+          return { ...contract, order_items: [] };
+        })
+      );
+
+      return contractsWithItems as Contract[];
     },
     enabled: !!customer && open,
   });
@@ -944,45 +960,21 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                 </div>
 
                 {contracts && contracts.length > 0 ? (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Shartnoma №</TableHead>
-                        <TableHead>Sana</TableHead>
-                        <TableHead>Muddat</TableHead>
-                        <TableHead className="text-right">Summa</TableHead>
-                        <TableHead className="text-right">Oylik</TableHead>
-                        <TableHead className="text-right">Qoldiq</TableHead>
-                        <TableHead>Holat</TableHead>
-                        <TableHead className="text-right">Amallar</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {contracts.map((contract) => (
-                        <TableRow 
-                          key={contract.id} 
-                          className={contract.status === 'cancelled' ? 'bg-red-50/50 dark:bg-red-950/20 opacity-75' : ''}
-                        >
-                          <TableCell className="font-medium">
-                            {contract.contract_number}
-                            {contract.status === 'cancelled' && contract.cancelled_at && (
-                              <p className="text-xs text-red-600 mt-0.5">
-                                Bekor qilingan: {format(new Date(contract.cancelled_at), 'dd.MM.yyyy')}
-                              </p>
-                            )}
-                          </TableCell>
-                          <TableCell>{format(new Date(contract.start_date), 'dd.MM.yyyy')}</TableCell>
-                          <TableCell>{contract.duration_months} oy</TableCell>
-                          <TableCell className="text-right">{formatPrice(Number(contract.total_amount))}</TableCell>
-                          <TableCell className="text-right">
-                            {contract.status === 'cancelled' ? '-' : formatPrice(Number(contract.monthly_payment))}
-                          </TableCell>
-                          <TableCell className={`text-right ${contract.status === 'cancelled' ? 'text-muted-foreground line-through' : 'text-red-600'}`}>
-                            {formatPrice(Number(contract.remaining_amount))}
-                          </TableCell>
-                          <TableCell>{getStatusBadge(contract.status)}</TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex items-center justify-end gap-1">
+                  <div className="space-y-4">
+                    {contracts.map((contract) => (
+                      <Card 
+                        key={contract.id} 
+                        className={contract.status === 'cancelled' ? 'opacity-75 border-destructive/30' : ''}
+                      >
+                        <CardHeader className="pb-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <CardTitle className="text-base font-mono">
+                                {contract.contract_number}
+                              </CardTitle>
+                              {getStatusBadge(contract.status)}
+                            </div>
+                            <div className="flex items-center gap-1">
                               <Button 
                                 variant="ghost" 
                                 size="icon"
@@ -1005,11 +997,72 @@ const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                                 </Button>
                               )}
                             </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                          </div>
+                          <CardDescription className="flex items-center gap-4 mt-1">
+                            <span className="flex items-center gap-1">
+                              <Calendar className="h-3 w-3" />
+                              {format(new Date(contract.start_date), 'dd.MM.yyyy')} - {format(new Date(contract.end_date), 'dd.MM.yyyy')}
+                            </span>
+                            <span>{contract.duration_months} oy</span>
+                          </CardDescription>
+                          {contract.status === 'cancelled' && contract.cancelled_at && (
+                            <p className="text-xs text-destructive mt-1">
+                              Bekor qilingan: {format(new Date(contract.cancelled_at), 'dd.MM.yyyy')}
+                            </p>
+                          )}
+                        </CardHeader>
+                        <CardContent className="pt-0 space-y-4">
+                          {/* Products Section */}
+                          {contract.order_items && contract.order_items.length > 0 && (
+                            <div>
+                              <h5 className="text-sm font-medium mb-2 flex items-center gap-2">
+                                <Package className="h-4 w-4 text-muted-foreground" />
+                                Mahsulotlar ({contract.order_items.length})
+                              </h5>
+                              <div className="bg-muted/50 rounded-lg p-3 space-y-2">
+                                {contract.order_items.map((item) => (
+                                  <div key={item.id} className="flex items-center justify-between text-sm">
+                                    <div className="flex-1 min-w-0">
+                                      <span className="font-medium">{item.product_name}</span>
+                                      <span className="text-muted-foreground ml-2 text-xs font-mono">{item.product_sku}</span>
+                                    </div>
+                                    <div className="flex items-center gap-4">
+                                      <Badge variant="secondary">{item.quantity} ta</Badge>
+                                      <span className="text-right w-28">{formatPrice(Number(item.subtotal))}</span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Financial Summary */}
+                          <div className="grid grid-cols-4 gap-3 text-sm">
+                            <div className="text-center p-2 bg-muted/30 rounded">
+                              <p className="text-muted-foreground text-xs">Jami</p>
+                              <p className="font-semibold">{formatPrice(Number(contract.total_amount))}</p>
+                            </div>
+                            <div className="text-center p-2 bg-muted/30 rounded">
+                              <p className="text-muted-foreground text-xs">Boshlang'ich</p>
+                              <p className="font-semibold text-primary">{formatPrice(Number(contract.initial_payment))}</p>
+                            </div>
+                            <div className="text-center p-2 bg-muted/30 rounded">
+                              <p className="text-muted-foreground text-xs">Oylik</p>
+                              <p className="font-semibold">
+                                {contract.status === 'cancelled' ? '-' : formatPrice(Number(contract.monthly_payment))}
+                              </p>
+                            </div>
+                            <div className="text-center p-2 bg-muted/30 rounded">
+                              <p className="text-muted-foreground text-xs">Qoldiq</p>
+                              <p className={`font-semibold ${contract.status === 'cancelled' ? 'text-muted-foreground line-through' : 'text-destructive'}`}>
+                                {formatPrice(Number(contract.remaining_amount))}
+                              </p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
                 ) : (
                   <div className="text-center py-8 text-muted-foreground">
                     <FileText className="h-12 w-12 mx-auto mb-2 opacity-50" />
