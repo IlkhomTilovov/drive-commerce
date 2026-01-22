@@ -90,6 +90,15 @@ const CharacterCounter: React.FC<{ current: number; max: number }> = ({ current,
   );
 };
 
+const WordCounter: React.FC<{ text: string }> = ({ text }) => {
+  const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
+  return (
+    <span className="text-xs text-muted-foreground">
+      {wordCount} so'z
+    </span>
+  );
+};
+
 const CategoryModal: React.FC<CategoryModalProps> = ({
   open,
   onOpenChange,
@@ -420,43 +429,43 @@ const CategoryModal: React.FC<CategoryModalProps> = ({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="description_uz">Tavsif (UZ)</Label>
-                    <CharacterCounter current={formData.description_uz.length} max={300} />
+                    <WordCounter text={formData.description_uz} />
                   </div>
                   <Textarea
                     id="description_uz"
                     value={formData.description_uz}
                     onChange={(e) => setFormData({ ...formData, description_uz: e.target.value })}
                     placeholder="O'zbek tilida tavsif..."
-                    rows={3}
-                    maxLength={500}
+                    rows={4}
+                    className="min-h-[100px] resize-y"
                   />
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="description_ru">Tavsif (RU)</Label>
-                    <CharacterCounter current={formData.description_ru.length} max={300} />
+                    <WordCounter text={formData.description_ru} />
                   </div>
                   <Textarea
                     id="description_ru"
                     value={formData.description_ru}
                     onChange={(e) => setFormData({ ...formData, description_ru: e.target.value })}
                     placeholder="Описание на русском..."
-                    rows={3}
-                    maxLength={500}
+                    rows={4}
+                    className="min-h-[100px] resize-y"
                   />
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label htmlFor="description_en">Tavsif (EN)</Label>
-                    <CharacterCounter current={formData.description_en.length} max={300} />
+                    <WordCounter text={formData.description_en} />
                   </div>
                   <Textarea
                     id="description_en"
                     value={formData.description_en}
                     onChange={(e) => setFormData({ ...formData, description_en: e.target.value })}
                     placeholder="Description in English..."
-                    rows={3}
-                    maxLength={500}
+                    rows={4}
+                    className="min-h-[100px] resize-y"
                   />
                 </div>
               </div>
