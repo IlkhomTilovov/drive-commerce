@@ -94,7 +94,7 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
   
   // Contract terms
   const [initialPaymentPercent, setInitialPaymentPercent] = useState(20);
-  const [durationMonths, setDurationMonths] = useState(12);
+  const [durationDays, setDurationDays] = useState(30);
   const [notes, setNotes] = useState('');
   
   // Customer form (for new customers)
@@ -166,7 +166,8 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
       const totalAmount = orderItems.reduce((sum, item) => sum + (item.product.selling_price * item.quantity), 0);
       const initialPayment = Math.round(totalAmount * (initialPaymentPercent / 100));
       const remainingAmount = totalAmount - initialPayment;
-      const monthlyPayment = Math.round(remainingAmount / durationMonths);
+      const dailyPayment = durationDays > 0 ? Math.round(remainingAmount / durationDays) : 0;
+      const durationMonths = Math.ceil(durationDays / 30); // For schedule purposes
 
       let customerId = selectedCustomer?.id;
 
@@ -285,7 +286,7 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
       // Create contract
       const startDate = new Date();
       const endDate = new Date();
-      endDate.setMonth(endDate.getMonth() + durationMonths);
+      endDate.setDate(endDate.getDate() + durationDays);
 
       const { data: contractData, error: contractError } = await supabase
         .from('nasiya_contracts')
@@ -296,8 +297,8 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
           total_amount: totalAmount,
           initial_payment: initialPayment,
           remaining_amount: remainingAmount,
-          monthly_payment: monthlyPayment,
-          duration_months: durationMonths,
+          monthly_payment: dailyPayment, // Using daily payment
+          duration_months: durationDays, // Storing days instead
           start_date: startDate.toISOString().split('T')[0],
           end_date: endDate.toISOString().split('T')[0],
           status: 'active',
@@ -309,15 +310,18 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
 
       if (contractError) throw contractError;
 
-      // Create payment schedule
+      // Create payment schedule (weekly intervals for day-based contracts)
       const scheduleItems = [];
-      for (let i = 1; i <= durationMonths; i++) {
+      const weeklyPayment = durationDays >= 7 ? Math.round(remainingAmount / Math.ceil(durationDays / 7)) : dailyPayment;
+      const numPayments = Math.ceil(durationDays / 7);
+      
+      for (let i = 1; i <= numPayments; i++) {
         const dueDate = new Date(startDate);
-        dueDate.setMonth(dueDate.getMonth() + i);
+        dueDate.setDate(dueDate.getDate() + (i * 7));
         scheduleItems.push({
           contract_id: contractData.id,
           due_date: dueDate.toISOString().split('T')[0],
-          amount: monthlyPayment,
+          amount: i === numPayments ? (remainingAmount - weeklyPayment * (numPayments - 1)) : weeklyPayment,
           paid_amount: 0,
           status: 'pending',
         });
@@ -385,7 +389,7 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
     setSelectedCustomer(null);
     setOrderItems([]);
     setInitialPaymentPercent(20);
-    setDurationMonths(12);
+    setDurationDays(30);
     setNotes('');
     setCustomerSearch('');
     setProductSearch('');
@@ -453,7 +457,7 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
   const totalAmount = orderItems.reduce((sum, item) => sum + (item.product.selling_price * item.quantity), 0);
   const initialPayment = Math.round(totalAmount * (initialPaymentPercent / 100));
   const remainingAmount = totalAmount - initialPayment;
-  const monthlyPayment = durationMonths > 0 ? Math.round(remainingAmount / durationMonths) : 0;
+  const dailyPayment = durationDays > 0 ? Math.round(remainingAmount / durationDays) : 0;
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('uz-UZ').format(price) + " so'm";
@@ -466,7 +470,7 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
       case 1:
         return orderItems.length > 0;
       case 2:
-        return initialPaymentPercent >= 0 && durationMonths >= 1;
+        return initialPaymentPercent >= 0 && durationDays >= 1;
       case 3:
         return true;
       default:
@@ -488,7 +492,7 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[95vh] flex flex-col">
+      <DialogContent className="max-w-4xl h-[90vh] flex flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
@@ -521,7 +525,7 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
           <Progress value={(currentStep / (STEPS.length - 1)) * 100} className="h-1" />
         </div>
 
-        <ScrollArea className="flex-1 px-1">
+        <div className="flex-1 overflow-y-auto px-1 pb-4">
           {/* Step 1: Customer */}
           {currentStep === 0 && (
             <div className="space-y-4 py-4">
@@ -861,20 +865,27 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
                       </p>
                     </div>
                     <div className="space-y-2">
-                      <Label>Muddat (oy)</Label>
-                      <Select 
-                        value={String(durationMonths)} 
-                        onValueChange={(v) => setDurationMonths(Number(v))}
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 18, 24].map(m => (
-                            <SelectItem key={m} value={String(m)}>{m} oy</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <Label>Muddat (kun)</Label>
+                      <Input
+                        type="number"
+                        min={1}
+                        max={365}
+                        value={durationDays}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (val >= 1 && val <= 365) {
+                            setDurationDays(val);
+                          } else if (val < 1) {
+                            setDurationDays(1);
+                          } else if (val > 365) {
+                            setDurationDays(365);
+                          }
+                        }}
+                        placeholder="Kunlar soni"
+                      />
+                      {durationDays > 365 && (
+                        <p className="text-sm text-destructive">Maksimum 365 kun</p>
+                      )}
                     </div>
                   </div>
 
@@ -912,7 +923,7 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
                           <Calendar className="h-4 w-4 text-muted-foreground" />
                           {(() => {
                             const endDate = new Date();
-                            endDate.setMonth(endDate.getMonth() + durationMonths);
+                            endDate.setDate(endDate.getDate() + durationDays);
                             return endDate.toLocaleDateString('uz-UZ');
                           })()}
                         </p>
@@ -934,8 +945,8 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
                       <span className="font-semibold text-red-600">{formatPrice(remainingAmount)}</span>
                     </div>
                     <div className="flex justify-between text-lg">
-                      <span className="font-medium">Oylik to'lov:</span>
-                      <span className="font-bold text-primary">{formatPrice(monthlyPayment)}</span>
+                      <span className="font-medium">Kunlik to'lov:</span>
+                      <span className="font-bold text-primary">{formatPrice(dailyPayment)}</span>
                     </div>
                   </div>
                 </CardContent>
@@ -1015,8 +1026,8 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
                       <p className="font-bold text-lg text-red-600">{formatPrice(remainingAmount)}</p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Oylik to'lov ({durationMonths} oy)</p>
-                      <p className="font-bold text-lg text-primary">{formatPrice(monthlyPayment)}</p>
+                      <p className="text-sm text-muted-foreground">Kunlik to'lov ({durationDays} kun)</p>
+                      <p className="font-bold text-lg text-primary">{formatPrice(dailyPayment)}</p>
                     </div>
                   </div>
                 </CardContent>
@@ -1028,9 +1039,9 @@ const NasiyaContractModal: React.FC<NasiyaContractModalProps> = ({
               </div>
             </div>
           )}
-        </ScrollArea>
+        </div>
 
-        <DialogFooter className="flex-shrink-0 gap-2">
+        <DialogFooter className="flex-shrink-0 gap-2 border-t pt-4 bg-background">
           {currentStep > 0 && (
             <Button variant="outline" onClick={handleBack}>
               <ArrowLeft className="h-4 w-4 mr-2" />
