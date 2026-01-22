@@ -24,7 +24,13 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
-import { Search, Plus, Eye, UserCheck, UserX, Phone, MapPin, Trash2, FileText } from 'lucide-react';
+import { Search, Plus, Eye, UserCheck, UserX, Phone, MapPin, Trash2, FileText, Package } from 'lucide-react';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { format } from 'date-fns';
 import CustomerFormModal, { CustomerFormValues } from '@/components/admin/CustomerFormModal';
 import CustomerProfileModal from '@/components/admin/CustomerProfileModal';
@@ -71,6 +77,7 @@ const NasiyaCustomers = () => {
   const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
   const [isContractModalOpen, setIsContractModalOpen] = useState(false);
   const [contractCustomer, setContractCustomer] = useState<Customer | null>(null);
+  // Fetch customers with their products from active contracts
   const { data: customers, isLoading } = useQuery({
     queryKey: ['nasiya-customers', search],
     queryFn: async () => {
@@ -87,6 +94,70 @@ const NasiyaCustomers = () => {
       if (error) throw error;
       return data as Customer[];
     },
+  });
+
+  // Fetch products for all customers with active contracts
+  const { data: customerProducts } = useQuery({
+    queryKey: ['customer-products', customers?.map(c => c.id)],
+    queryFn: async () => {
+      if (!customers || customers.length === 0) return {};
+
+      // Get all active contracts for these customers
+      const { data: contracts, error: contractsError } = await supabase
+        .from('nasiya_contracts')
+        .select('id, customer_id, order_id')
+        .in('customer_id', customers.map(c => c.id))
+        .eq('status', 'active');
+
+      if (contractsError) throw contractsError;
+      if (!contracts || contracts.length === 0) return {};
+
+      // Get order IDs
+      const orderIds = contracts.filter(c => c.order_id).map(c => c.order_id);
+      if (orderIds.length === 0) return {};
+
+      // Fetch order items with product details
+      const { data: orderItems, error: itemsError } = await supabase
+        .from('order_items')
+        .select('order_id, product_name, product_sku, quantity, price, subtotal')
+        .in('order_id', orderIds);
+
+      if (itemsError) throw itemsError;
+      if (!orderItems) return {};
+
+      // Map products to customers
+      const productsByCustomer: Record<string, Array<{
+        product_name: string;
+        product_sku: string;
+        quantity: number;
+        price: number;
+        subtotal: number;
+      }>> = {};
+
+      contracts.forEach(contract => {
+        if (!contract.order_id) return;
+        
+        const items = orderItems.filter(item => item.order_id === contract.order_id);
+        if (items.length === 0) return;
+
+        if (!productsByCustomer[contract.customer_id]) {
+          productsByCustomer[contract.customer_id] = [];
+        }
+        
+        items.forEach(item => {
+          productsByCustomer[contract.customer_id].push({
+            product_name: item.product_name,
+            product_sku: item.product_sku,
+            quantity: item.quantity,
+            price: item.price,
+            subtotal: item.subtotal,
+          });
+        });
+      });
+
+      return productsByCustomer;
+    },
+    enabled: !!customers && customers.length > 0,
   });
 
   const { data: customerContracts } = useQuery({
@@ -348,6 +419,7 @@ const NasiyaCustomers = () => {
                 <TableHead>Telefon</TableHead>
                 <TableHead>Limit</TableHead>
                 <TableHead>Risk</TableHead>
+                <TableHead>Mahsulotlar</TableHead>
                 <TableHead className="text-right">Qolgan qarz</TableHead>
                 <TableHead>Holat</TableHead>
                 <TableHead className="text-right">Amallar</TableHead>
@@ -356,13 +428,13 @@ const NasiyaCustomers = () => {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8">
+                  <TableCell colSpan={8} className="text-center py-8">
                     Yuklanmoqda...
                   </TableCell>
                 </TableRow>
               ) : customers?.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                     Mijozlar topilmadi
                   </TableCell>
                 </TableRow>
@@ -393,6 +465,79 @@ const NasiyaCustomers = () => {
                       <Badge variant={getRiskBadgeVariant(customer.risk_level)}>
                         {getRiskLabel(customer.risk_level)}
                       </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {(() => {
+                        const products = customerProducts?.[customer.id];
+                        if (!products || products.length === 0) {
+                          return <span className="text-muted-foreground">-</span>;
+                        }
+                        
+                        if (products.length === 1) {
+                          return (
+                            <div className="flex items-center gap-1">
+                              <Package className="h-3 w-3 text-muted-foreground" />
+                              <span className="text-sm truncate max-w-[150px]" title={products[0].product_name}>
+                                {products[0].product_name}
+                              </span>
+                            </div>
+                          );
+                        }
+                        
+                        if (products.length <= 2) {
+                          return (
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <div className="flex items-center gap-1 cursor-pointer">
+                                    <Package className="h-3 w-3 text-muted-foreground" />
+                                    <span className="text-sm truncate max-w-[150px]">
+                                      {products.map(p => p.product_name).join(', ')}
+                                    </span>
+                                  </div>
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-xs">
+                                  <div className="space-y-1">
+                                    {products.map((p, idx) => (
+                                      <div key={idx} className="text-xs">
+                                        <span className="font-medium">{p.product_name}</span>
+                                        <span className="text-muted-foreground ml-1">
+                                          ({p.quantity} dona × {formatPrice(p.price)})
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
+                          );
+                        }
+                        
+                        return (
+                          <TooltipProvider>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Badge variant="outline" className="cursor-pointer">
+                                  <Package className="h-3 w-3 mr-1" />
+                                  {products.length} ta mahsulot
+                                </Badge>
+                              </TooltipTrigger>
+                              <TooltipContent className="max-w-xs">
+                                <div className="space-y-1">
+                                  {products.map((p, idx) => (
+                                    <div key={idx} className="text-xs">
+                                      <span className="font-medium">{p.product_name}</span>
+                                      <span className="text-muted-foreground ml-1">
+                                        ({p.quantity} dona × {formatPrice(p.price)})
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </TooltipContent>
+                            </Tooltip>
+                          </TooltipProvider>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell className="text-right font-medium text-red-600">
                       {formatPrice(Number(customer.remaining_debt))}
