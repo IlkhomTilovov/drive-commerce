@@ -258,11 +258,11 @@ Deno.serve(async (req) => {
       }
     }
 
-    // Fetch products to validate stock and get current prices
+    // Fetch products to validate stock and get current prices (including purchase_price for admin)
     const productIds = body.items.map((i) => i.productId);
     const { data: products, error: productsError } = await supabase
       .from('products')
-      .select('id, name_en, sku, selling_price, quantity')
+      .select('id, name_en, sku, selling_price, purchase_price, quantity')
       .in('id', productIds);
 
     if (productsError) {
@@ -281,6 +281,7 @@ Deno.serve(async (req) => {
       product_id: string;
       product_name: string;
       product_sku: string;
+      purchase_price: number;
       price: number;
       quantity: number;
       subtotal: number;
@@ -311,6 +312,7 @@ Deno.serve(async (req) => {
         product_id: product.id,
         product_name: product.name_en,
         product_sku: product.sku,
+        purchase_price: product.purchase_price || 0,
         price: product.selling_price,
         quantity: item.quantity,
         subtotal,
