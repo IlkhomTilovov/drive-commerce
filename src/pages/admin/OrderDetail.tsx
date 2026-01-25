@@ -73,12 +73,23 @@ const OrderDetail: React.FC = () => {
   const { data: orderItems } = useQuery({
     queryKey: ['admin-order-items', orderId],
     queryFn: async () => {
+      // Use RPC function to get items with profit (admin-only fields protected by the function)
       const { data, error } = await supabase
-        .from('order_items')
-        .select('*')
-        .eq('order_id', orderId);
+        .rpc('get_order_items_with_profit', { p_order_id: orderId });
       if (error) throw error;
-      return data;
+      return data as Array<{
+        id: string;
+        order_id: string;
+        product_id: string;
+        product_name: string;
+        product_sku: string;
+        quantity: number;
+        purchase_price: number;
+        price: number;
+        subtotal: number;
+        profit: number;
+        created_at: string;
+      }>;
     },
     enabled: !!orderId,
   });
@@ -361,9 +372,11 @@ const OrderDetail: React.FC = () => {
               <TableRow>
                 <TableHead>Mahsulot</TableHead>
                 <TableHead>SKU</TableHead>
-                <TableHead className="text-right">Narx</TableHead>
+                <TableHead className="text-right">Sotib olingan</TableHead>
+                <TableHead className="text-right">Sotish narxi</TableHead>
                 <TableHead className="text-right">Miqdor</TableHead>
                 <TableHead className="text-right">Jami</TableHead>
+                <TableHead className="text-right">Foyda</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -371,13 +384,29 @@ const OrderDetail: React.FC = () => {
                 <TableRow key={item.id}>
                   <TableCell className="font-medium">{item.product_name}</TableCell>
                   <TableCell className="font-mono text-sm">{item.product_sku}</TableCell>
+                  <TableCell className="text-right text-muted-foreground">
+                    {formatPrice(item.purchase_price)}
+                  </TableCell>
                   <TableCell className="text-right">{formatPrice(item.price)}</TableCell>
                   <TableCell className="text-right">{item.quantity}</TableCell>
                   <TableCell className="text-right font-semibold">
                     {formatPrice(item.subtotal)}
                   </TableCell>
+                  <TableCell className="text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                    +{formatPrice(item.profit)}
+                  </TableCell>
                 </TableRow>
               ))}
+              {/* Total profit row */}
+              {orderItems && orderItems.length > 0 && (
+                <TableRow className="bg-muted/50 font-bold">
+                  <TableCell colSpan={5}></TableCell>
+                  <TableCell className="text-right">Jami:</TableCell>
+                  <TableCell className="text-right text-emerald-600 dark:text-emerald-400">
+                    +{formatPrice(orderItems.reduce((sum, item) => sum + item.profit, 0))}
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>

@@ -576,6 +576,7 @@ export type Database = {
           product_id: string
           product_name: string
           product_sku: string
+          purchase_price: number
           quantity: number
           subtotal: number
         }
@@ -587,6 +588,7 @@ export type Database = {
           product_id: string
           product_name: string
           product_sku: string
+          purchase_price?: number
           quantity?: number
           subtotal: number
         }
@@ -598,6 +600,7 @@ export type Database = {
           product_id?: string
           product_name?: string
           product_sku?: string
+          purchase_price?: number
           quantity?: number
           subtotal?: number
         }
@@ -1018,6 +1021,22 @@ export type Database = {
       }
       check_overdue_contracts: { Args: never; Returns: undefined }
       generate_contract_number: { Args: never; Returns: string }
+      get_order_items_with_profit: {
+        Args: { p_order_id: string }
+        Returns: {
+          created_at: string
+          id: string
+          order_id: string
+          price: number
+          product_id: string
+          product_name: string
+          product_sku: string
+          profit: number
+          purchase_price: number
+          quantity: number
+          subtotal: number
+        }[]
+      }
       get_public_products: {
         Args: never
         Returns: {
