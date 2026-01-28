@@ -2,9 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { startOfDay, endOfDay, subDays, format } from 'date-fns';
 
+export interface DateRange {
+  from: Date;
+  to: Date;
+}
+
 export interface UnifiedDashboardData {
-  // Inventory metrics (derived from products and stock_movements)
+  // Inventory metrics - date-dependent
   inventory: {
+    // Real-time (date-independent)
     totalProducts: number;
     totalStock: number;
     totalValue: number;
@@ -19,13 +25,18 @@ export interface UnifiedDashboardData {
       brand?: { name_uz: string } | null;
       category?: { name_uz: string } | null;
     }>;
+    // Date-filtered
+    stockIn: { count: number; quantity: number; value: number };
+    stockOut: { count: number; quantity: number; value: number };
+    movementsByDay: Array<{ day: string; Kirim: number; Chiqim: number }>;
+    // Legacy aliases for backward compatibility
     todayIn: { count: number; quantity: number; value: number };
     todayOut: { count: number; quantity: number; value: number };
-    movementsByDay: Array<{ day: string; Kirim: number; Chiqim: number }>;
   };
   
-  // Credit metrics (derived from contracts and payments)
+  // Credit metrics - date-dependent
   credit: {
+    // Date-filtered
     totalCustomers: number;
     activeCustomers: number;
     totalContracts: number;
@@ -33,11 +44,15 @@ export interface UnifiedDashboardData {
     overdueContracts: number;
     closedContracts: number;
     cancelledContracts: number;
-    // All amounts calculated from source data
     totalContractValue: number;
     totalPaidAmount: number;
     remainingDebt: number;
     collectionRate: number;
+    // Date-filtered contracts created in range
+    contractsInRange: number;
+    customersInRange: number;
+    paymentsInRange: number;
+    paymentsAmountInRange: number;
     overduePayments: Array<{
       id: string;
       amount: number;
@@ -57,22 +72,28 @@ export interface UnifiedDashboardData {
     contractStatusData: Array<{ name: string; value: number; color: string }>;
   };
   
-  // Common
+  // Common - date-independent
   brands: number;
   categories: number;
   pendingCustomers: number;
   productsByBrand: Array<{ id: string; name: string; value: number }>;
 }
 
-export const useUnifiedDashboard = (period: number = 30) => {
+export const useUnifiedDashboard = (dateRange?: DateRange) => {
   const today = new Date();
-  const todayStart = startOfDay(today).toISOString();
-  const todayEnd = endOfDay(today).toISOString();
-  const periodStart = subDays(today, period).toISOString();
+  
+  // Use provided date range or default to today
+  const rangeStart = dateRange?.from ? startOfDay(dateRange.from).toISOString() : startOfDay(today).toISOString();
+  const rangeEnd = dateRange?.to ? endOfDay(dateRange.to).toISOString() : endOfDay(today).toISOString();
+  
+  // For chart data, use 30 days if no custom range
+  const periodStart = dateRange?.from 
+    ? startOfDay(dateRange.from).toISOString() 
+    : subDays(today, 29).toISOString();
 
   // Fetch all base data in parallel
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['unified-dashboard', period],
+    queryKey: ['unified-dashboard', rangeStart, rangeEnd],
     queryFn: async () => {
       const [
         brandsRes,
@@ -80,30 +101,37 @@ export const useUnifiedDashboard = (period: number = 30) => {
         productsRes,
         stockMovementsRes,
         contractsRes,
-        paymentsRes,
+        allPaymentsRes,
+        rangePaymentsRes,
         scheduleRes,
         customersRes,
+        rangeContractsRes,
       ] = await Promise.all([
         // Brands count
         supabase.from('brands').select('id', { count: 'exact', head: true }),
         // Categories count
         supabase.from('categories').select('id', { count: 'exact', head: true }),
-        // Products with details
+        // Products with details (real-time)
         supabase.from('products').select(`
           id, name_uz, sku, quantity, min_stock_level, purchase_price, selling_price,
           brand:brands(name_uz),
           category:categories(name_uz)
         `),
-        // Stock movements for charts and today stats
+        // Stock movements for selected date range
         supabase.from('stock_movements').select('*')
-          .gte('created_at', periodStart)
+          .gte('created_at', rangeStart)
+          .lte('created_at', rangeEnd)
           .order('created_at', { ascending: true }),
-        // Contracts - exclude cancelled from financial calculations
+        // All contracts (for status distribution)
         supabase.from('nasiya_contracts').select('*, customer:customers(full_name, phone)'),
-        // Confirmed payments only
+        // All confirmed payments (for total calculations)
+        supabase.from('nasiya_payments').select('*')
+          .eq('status', 'confirmed'),
+        // Payments in date range
         supabase.from('nasiya_payments').select('*')
           .eq('status', 'confirmed')
-          .gte('created_at', periodStart)
+          .gte('created_at', rangeStart)
+          .lte('created_at', rangeEnd)
           .order('created_at', { ascending: true }),
         // Overdue payment schedules
         supabase.from('payment_schedule').select(`
@@ -113,19 +141,25 @@ export const useUnifiedDashboard = (period: number = 30) => {
             customer:customers(full_name, phone)
           )
         `).eq('status', 'overdue').order('due_date'),
-        // Customers for credit section
+        // Customers (for credit section)
         supabase.from('customers').select('*'),
+        // Contracts created in date range
+        supabase.from('nasiya_contracts').select('id, customer_id')
+          .gte('created_at', rangeStart)
+          .lte('created_at', rangeEnd),
       ]);
 
       const products = productsRes.data || [];
       const stockMovements = stockMovementsRes.data || [];
       const contracts = contractsRes.data || [];
-      const payments = paymentsRes.data || [];
+      const allPayments = allPaymentsRes.data || [];
+      const rangePayments = rangePaymentsRes.data || [];
       const overdueSchedules = scheduleRes.data || [];
       const customers = customersRes.data || [];
+      const rangeContracts = rangeContractsRes.data || [];
 
       // =====================
-      // INVENTORY CALCULATIONS (from products and stock_movements)
+      // INVENTORY CALCULATIONS (REAL-TIME - date-independent)
       // =====================
       const totalProducts = products.length;
       const totalStock = products.reduce((sum, p) => sum + (p.quantity || 0), 0);
@@ -135,14 +169,11 @@ export const useUnifiedDashboard = (period: number = 30) => {
       const lowStockProducts = products.filter(p => p.quantity > 0 && p.quantity <= p.min_stock_level);
       const outOfStockProducts = products.filter(p => p.quantity === 0);
 
-      // Today's movements
-      const todayMovements = stockMovements.filter(m => {
-        const moveDate = new Date(m.created_at);
-        return moveDate >= new Date(todayStart) && moveDate <= new Date(todayEnd);
-      });
-      
-      const todayIn = todayMovements.filter(m => m.movement_type === 'in');
-      const todayOut = todayMovements.filter(m => m.movement_type === 'out');
+      // =====================
+      // STOCK MOVEMENTS (DATE-FILTERED)
+      // =====================
+      const stockIn = stockMovements.filter(m => m.movement_type === 'in');
+      const stockOut = stockMovements.filter(m => m.movement_type === 'out');
 
       // Group movements by day for chart
       const movementsByDayMap: Record<string, { in: number; out: number }> = {};
@@ -166,8 +197,6 @@ export const useUnifiedDashboard = (period: number = 30) => {
       // CREDIT CALCULATIONS (from contracts and payments)
       // =====================
       
-      // Only include active and overdue contracts in financial calculations
-      // Cancelled contracts are excluded from debt calculations
       const activeContracts = contracts.filter(c => c.status === 'active');
       const overdueContracts = contracts.filter(c => c.status === 'overdue');
       const closedContracts = contracts.filter(c => c.status === 'closed');
@@ -178,8 +207,8 @@ export const useUnifiedDashboard = (period: number = 30) => {
       const totalContractValue = nonCancelledContracts.reduce((sum, c) => 
         sum + Number(c.total_amount || 0), 0);
       
-      // Calculate total paid from confirmed payments
-      const totalPaidAmount = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+      // Calculate total paid from all confirmed payments
+      const totalPaidAmount = allPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
       
       // Calculate remaining debt from non-cancelled contracts
       const remainingDebt = nonCancelledContracts.reduce((sum, c) => 
@@ -190,9 +219,17 @@ export const useUnifiedDashboard = (period: number = 30) => {
         ? (totalPaidAmount / totalContractValue) * 100 
         : 0;
 
-      // Payments by day for chart
+      // Payments in date range
+      const paymentsInRange = rangePayments.length;
+      const paymentsAmountInRange = rangePayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+
+      // Contracts created in date range
+      const contractsInRange = rangeContracts.length;
+      const uniqueCustomersInRange = new Set(rangeContracts.map(c => c.customer_id)).size;
+
+      // Payments by day for chart (from range payments)
       const paymentsByDayMap: Record<string, number> = {};
-      payments.forEach(p => {
+      rangePayments.forEach(p => {
         const date = format(new Date(p.created_at), 'dd.MM');
         paymentsByDayMap[date] = (paymentsByDayMap[date] || 0) + Number(p.amount);
       });
@@ -210,7 +247,7 @@ export const useUnifiedDashboard = (period: number = 30) => {
         { name: 'Bekor qilingan', value: cancelledContracts.length, color: '#94a3b8' },
       ].filter(item => item.value > 0);
 
-      // Calculate remaining debt per customer from contracts (not from cached values)
+      // Calculate remaining debt per customer from contracts
       const customerDebtMap = new Map<string, number>();
       nonCancelledContracts.forEach(c => {
         const customerId = c.customer_id;
@@ -251,6 +288,18 @@ export const useUnifiedDashboard = (period: number = 30) => {
         }))
         .filter(b => b.value > 0);
 
+      const stockInData = {
+        count: stockIn.length,
+        quantity: stockIn.reduce((sum, m) => sum + m.quantity, 0),
+        value: stockIn.reduce((sum, m) => sum + (m.total_amount || m.quantity * (m.purchase_price || 0)), 0),
+      };
+
+      const stockOutData = {
+        count: stockOut.length,
+        quantity: stockOut.reduce((sum, m) => sum + m.quantity, 0),
+        value: stockOut.reduce((sum, m) => sum + (m.total_amount || 0), 0),
+      };
+
       return {
         inventory: {
           totalProducts,
@@ -259,16 +308,11 @@ export const useUnifiedDashboard = (period: number = 30) => {
           lowStockCount: lowStockProducts.length,
           outOfStockCount: outOfStockProducts.length,
           lowStockProducts: lowStockProducts.slice(0, 10),
-          todayIn: {
-            count: todayIn.length,
-            quantity: todayIn.reduce((sum, m) => sum + m.quantity, 0),
-            value: todayIn.reduce((sum, m) => sum + (m.total_amount || m.quantity * (m.purchase_price || 0)), 0),
-          },
-          todayOut: {
-            count: todayOut.length,
-            quantity: todayOut.reduce((sum, m) => sum + m.quantity, 0),
-            value: todayOut.reduce((sum, m) => sum + (m.total_amount || 0), 0),
-          },
+          stockIn: stockInData,
+          stockOut: stockOutData,
+          // Legacy aliases
+          todayIn: stockInData,
+          todayOut: stockOutData,
           movementsByDay,
         },
         credit: {
@@ -283,6 +327,10 @@ export const useUnifiedDashboard = (period: number = 30) => {
           totalPaidAmount,
           remainingDebt,
           collectionRate,
+          contractsInRange,
+          customersInRange: uniqueCustomersInRange,
+          paymentsInRange,
+          paymentsAmountInRange,
           overduePayments: overdueSchedules.slice(0, 10) as any,
           topDebtors,
           paymentsByDay,
