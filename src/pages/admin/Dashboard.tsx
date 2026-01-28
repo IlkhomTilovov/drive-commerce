@@ -49,7 +49,8 @@ import {
   Legend,
 } from 'recharts';
 import { format } from 'date-fns';
-import { useUnifiedDashboard, formatPrice, formatShortPrice } from '@/hooks/useUnifiedDashboard';
+import { useUnifiedDashboard, formatPrice, formatShortPrice, DateRange } from '@/hooks/useUnifiedDashboard';
+import { DateRangeFilter, DateRangePreset, getDateRangeFromPreset } from '@/components/admin/DateRangeFilter';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
 
@@ -94,9 +95,13 @@ const reasonOutLabels: Record<string, string> = {
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const [selectedMovement, setSelectedMovement] = useState<StockMovement | null>(null);
+  
+  // Date range state
+  const [datePreset, setDatePreset] = useState<DateRangePreset>('today');
+  const [dateRange, setDateRange] = useState<DateRange>(getDateRangeFromPreset('today'));
 
-  // Use unified dashboard data
-  const { data: dashboardData, isLoading: dataLoading } = useUnifiedDashboard(30);
+  // Use unified dashboard data with date range
+  const { data: dashboardData, isLoading: dataLoading } = useUnifiedDashboard(dateRange);
 
   // Recent stock movements (separate query for detail modal)
   const { data: recentMovements } = useQuery({
@@ -122,7 +127,16 @@ const Dashboard: React.FC = () => {
     return movement.reason ? reasonOutLabels[movement.reason] || movement.reason : '-';
   };
 
-  // KPI Cards
+  // Get date range label for display
+  const getDateRangeLabel = () => {
+    if (datePreset === 'today') return 'Bugun';
+    if (datePreset === 'yesterday') return 'Kecha';
+    if (datePreset === 'last7days') return "So'nggi 7 kun";
+    if (datePreset === 'last30days') return "So'nggi 30 kun";
+    return `${format(dateRange.from, 'dd.MM.yyyy')} - ${format(dateRange.to, 'dd.MM.yyyy')}`;
+  };
+
+  // KPI Cards - Date Independent (real-time)
   const kpiCards = [
     {
       title: 'Brendlar',
@@ -159,9 +173,11 @@ const Dashboard: React.FC = () => {
       bgColor: 'bg-violet-500/10',
       borderColor: 'border-violet-500/30',
       onClick: () => navigate('/admin/inventory'),
+      dateIndependent: true,
     },
   ];
 
+  // Alert Cards - Mixed (some real-time, some date-filtered)
   const alertCards = [
     {
       title: 'Kam qolgan',
@@ -171,6 +187,7 @@ const Dashboard: React.FC = () => {
       bgColor: 'bg-warning/10',
       borderColor: 'border-warning/30',
       onClick: () => navigate('/admin/products?filter=low-stock'),
+      dateIndependent: true,
     },
     {
       title: 'Tugagan',
@@ -180,30 +197,31 @@ const Dashboard: React.FC = () => {
       bgColor: 'bg-destructive/10',
       borderColor: 'border-destructive/30',
       onClick: () => navigate('/admin/products?filter=out-of-stock'),
+      dateIndependent: true,
     },
     {
-      title: 'Bugun kirim',
-      value: `${dashboardData?.inventory.todayIn.count || 0} / +${dashboardData?.inventory.todayIn.quantity || 0}`,
-      subValue: dashboardData?.inventory.todayIn.value ? formatPrice(dashboardData.inventory.todayIn.value, 'uz') : '0 so\'m',
+      title: 'Kirim',
+      value: `${dashboardData?.inventory.stockIn.count || 0} / +${dashboardData?.inventory.stockIn.quantity || 0}`,
+      subValue: dashboardData?.inventory.stockIn.value ? formatPrice(dashboardData.inventory.stockIn.value, 'uz') : '0 so\'m',
       icon: ArrowDownToLine,
       color: 'text-success',
       bgColor: 'bg-success/10',
       borderColor: 'border-success/30',
-      onClick: () => navigate('/admin/inventory?type=in&date=today'),
+      onClick: () => navigate('/admin/inventory?type=in'),
     },
     {
-      title: 'Bugun chiqim',
-      value: `${dashboardData?.inventory.todayOut.count || 0} / -${dashboardData?.inventory.todayOut.quantity || 0}`,
-      subValue: dashboardData?.inventory.todayOut.value ? formatPrice(dashboardData.inventory.todayOut.value, 'uz') : '0 so\'m',
+      title: 'Chiqim',
+      value: `${dashboardData?.inventory.stockOut.count || 0} / -${dashboardData?.inventory.stockOut.quantity || 0}`,
+      subValue: dashboardData?.inventory.stockOut.value ? formatPrice(dashboardData.inventory.stockOut.value, 'uz') : '0 so\'m',
       icon: ArrowUpFromLine,
       color: 'text-destructive',
       bgColor: 'bg-destructive/10',
       borderColor: 'border-destructive/30',
-      onClick: () => navigate('/admin/inventory?type=out&date=today'),
+      onClick: () => navigate('/admin/inventory?type=out'),
     },
   ];
 
-  // Credit summary cards
+  // Credit summary cards - Date filtered
   const creditCards = [
     {
       title: 'Nasiya mijozlar',
@@ -285,175 +303,206 @@ const Dashboard: React.FC = () => {
           </Card>
         )}
 
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="font-display text-3xl font-bold">Dashboard</h1>
             <p className="text-muted-foreground">Ombor va nasiya statistikasi</p>
           </div>
-          <Badge variant="outline" className="gap-1">
-            <Calendar className="h-3 w-3" />
-            {format(new Date(), 'dd.MM.yyyy')}
-          </Badge>
+          <div className="flex items-center gap-3">
+            <DateRangeFilter
+              dateRange={dateRange}
+              onDateRangeChange={setDateRange}
+              preset={datePreset}
+              onPresetChange={setDatePreset}
+            />
+          </div>
         </div>
 
-        {/* Main KPI Cards - Inventory */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {kpiCards.map((stat) => (
-            <Card 
-              key={stat.title} 
-              className={cn(
-                "cursor-pointer transition-all hover:shadow-md hover:scale-[1.02] border-2",
-                stat.borderColor
-              )}
-              onClick={stat.onClick}
-            >
-              <CardContent className="flex items-center gap-4 p-5">
-                <div className={cn("flex h-12 w-12 items-center justify-center rounded-xl", stat.bgColor)}>
-                  <stat.icon className={cn("h-6 w-6", stat.color)} />
-                </div>
-                <div className="flex-1">
-                  <p className="text-sm text-muted-foreground">{stat.title}</p>
-                  {dataLoading ? (
-                    <Skeleton className="h-8 w-16" />
-                  ) : (
-                    <p className="font-display text-2xl font-bold">{typeof stat.value === 'number' ? stat.value.toLocaleString() : stat.value}</p>
-                  )}
-                </div>
-                <ChevronRight className="h-5 w-5 text-muted-foreground/50" />
-              </CardContent>
-            </Card>
-          ))}
+        {/* Selected Date Range Indicator */}
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Calendar className="h-4 w-4" />
+          <span>Ko'rsatilmoqda: <strong className="text-foreground">{getDateRangeLabel()}</strong></span>
+          <span className="text-xs">({format(dateRange.from, 'dd.MM.yyyy')} - {format(dateRange.to, 'dd.MM.yyyy')})</span>
         </div>
 
-        {/* Alert & Today Stats Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {alertCards.map((stat) => (
-            <Card 
-              key={stat.title} 
-              className={cn(
-                "cursor-pointer transition-all hover:shadow-md hover:scale-[1.02] border",
-                stat.borderColor
-              )}
-              onClick={stat.onClick}
-            >
-              <CardContent className="flex items-center gap-3 p-4">
-                <div className={cn("flex h-10 w-10 items-center justify-center rounded-lg", stat.bgColor)}>
-                  <stat.icon className={cn("h-5 w-5", stat.color)} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs text-muted-foreground">{stat.title}</p>
-                  <p className="font-display text-lg font-bold truncate">{stat.value}</p>
-                  {stat.subValue && (
-                    <p className="text-xs text-muted-foreground">{stat.subValue}</p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+        {/* Main KPI Cards - Real-time Inventory */}
+        <div>
+          <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1">
+            <Activity className="h-3 w-3" /> Real-time ma'lumotlar
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {kpiCards.map((stat) => (
+              <Card 
+                key={stat.title} 
+                className={cn(
+                  "cursor-pointer transition-all hover:shadow-md hover:scale-[1.02] border-2",
+                  stat.borderColor
+                )}
+                onClick={stat.onClick}
+              >
+                <CardContent className="flex items-center gap-4 p-5">
+                  <div className={cn("flex h-12 w-12 items-center justify-center rounded-xl", stat.bgColor)}>
+                    <stat.icon className={cn("h-6 w-6", stat.color)} />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-sm text-muted-foreground">{stat.title}</p>
+                    {dataLoading ? (
+                      <Skeleton className="h-8 w-16" />
+                    ) : (
+                      <p className="font-display text-2xl font-bold">{typeof stat.value === 'number' ? stat.value.toLocaleString() : stat.value}</p>
+                    )}
+                  </div>
+                  <ChevronRight className="h-5 w-5 text-muted-foreground/50" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+
+        {/* Alert & Stock Movement Cards - Mixed */}
+        <div>
+          <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1">
+            <Warehouse className="h-3 w-3" /> Ombor harakati ({getDateRangeLabel()})
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {alertCards.map((stat) => (
+              <Card 
+                key={stat.title} 
+                className={cn(
+                  "cursor-pointer transition-all hover:shadow-md hover:scale-[1.02] border",
+                  stat.borderColor
+                )}
+                onClick={stat.onClick}
+              >
+                <CardContent className="flex items-center gap-3 p-4">
+                  <div className={cn("flex h-10 w-10 items-center justify-center rounded-lg", stat.bgColor)}>
+                    <stat.icon className={cn("h-5 w-5", stat.color)} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-muted-foreground">{stat.title}</p>
+                    <p className="font-display text-lg font-bold truncate">{stat.value}</p>
+                    {stat.subValue && (
+                      <p className="text-xs text-muted-foreground">{stat.subValue}</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
         </div>
 
         {/* Credit Summary Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {creditCards.map((stat) => (
-            <Card 
-              key={stat.title} 
-              className={cn(
-                "cursor-pointer transition-all hover:shadow-md hover:scale-[1.02] border",
-                stat.borderColor
-              )}
-              onClick={stat.onClick}
-            >
-              <CardContent className="flex items-center gap-3 p-4">
-                <div className={cn("flex h-10 w-10 items-center justify-center rounded-lg", stat.bgColor)}>
-                  <stat.icon className={cn("h-5 w-5", stat.color)} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs text-muted-foreground">{stat.title}</p>
-                  <p className="font-display text-lg font-bold truncate">{stat.value}</p>
-                  {stat.subValue && (
-                    <p className="text-xs text-muted-foreground">{stat.subValue}</p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+        <div>
+          <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1">
+            <CreditCard className="h-3 w-3" /> Nasiya statistikasi
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {creditCards.map((stat) => (
+              <Card 
+                key={stat.title} 
+                className={cn(
+                  "cursor-pointer transition-all hover:shadow-md hover:scale-[1.02] border",
+                  stat.borderColor
+                )}
+                onClick={stat.onClick}
+              >
+                <CardContent className="flex items-center gap-3 p-4">
+                  <div className={cn("flex h-10 w-10 items-center justify-center rounded-lg", stat.bgColor)}>
+                    <stat.icon className={cn("h-5 w-5", stat.color)} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-muted-foreground">{stat.title}</p>
+                    <p className="font-display text-lg font-bold truncate">{stat.value}</p>
+                    {stat.subValue && (
+                      <p className="text-xs text-muted-foreground">{stat.subValue}</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
         </div>
 
-        {/* Warehouse Value & Low Stock */}
-        <div className="grid gap-4 lg:grid-cols-2">
-          {/* Warehouse Value */}
-          <Card className="border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
-            <CardHeader className="pb-2">
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <DollarSign className="h-5 w-5 text-primary" />
-                Ombor qiymati
-              </CardTitle>
-              <CardDescription>Barcha mahsulotlarning umumiy qiymati</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {dataLoading ? (
-                <Skeleton className="h-14 w-64" />
-              ) : (
-                <p className="font-display text-4xl font-bold text-primary">
-                  {formatPrice(dashboardData?.inventory.totalValue || 0, 'uz')}
-                </p>
-              )}
-            </CardContent>
-          </Card>
+        {/* Warehouse Value & Low Stock - Real-time (date independent) */}
+        <div>
+          <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1">
+            <DollarSign className="h-3 w-3" /> Joriy holat (real-time)
+          </p>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Warehouse Value */}
+            <Card className="border-2 border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <DollarSign className="h-5 w-5 text-primary" />
+                  Ombor qiymati
+                </CardTitle>
+                <CardDescription>Barcha mahsulotlarning umumiy qiymati</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {dataLoading ? (
+                  <Skeleton className="h-14 w-64" />
+                ) : (
+                  <p className="font-display text-4xl font-bold text-primary">
+                    {formatPrice(dashboardData?.inventory.totalValue || 0, 'uz')}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
 
-          {/* Low Stock Alert Panel */}
-          <Card className={cn(
-            "border-2",
-            (dashboardData?.inventory.lowStockCount || 0) > 0 ? "border-warning/50" : "border-muted"
-          )}>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className={cn("h-5 w-5", (dashboardData?.inventory.lowStockCount || 0) > 0 ? "text-warning" : "text-muted-foreground")} />
-                <div>
-                  <CardTitle className="text-lg">Kam qolgan mahsulotlar</CardTitle>
-                  <CardDescription>{dashboardData?.inventory.lowStockCount || 0} ta mahsulot kam qolgan</CardDescription>
+            {/* Low Stock Alert Panel */}
+            <Card className={cn(
+              "border-2",
+              (dashboardData?.inventory.lowStockCount || 0) > 0 ? "border-warning/50" : "border-muted"
+            )}>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className={cn("h-5 w-5", (dashboardData?.inventory.lowStockCount || 0) > 0 ? "text-warning" : "text-muted-foreground")} />
+                  <div>
+                    <CardTitle className="text-lg">Kam qolgan mahsulotlar</CardTitle>
+                    <CardDescription>{dashboardData?.inventory.lowStockCount || 0} ta mahsulot kam qolgan</CardDescription>
+                  </div>
                 </div>
-              </div>
-              {(dashboardData?.inventory.lowStockProducts?.length || 0) > 0 && (
-                <Button variant="ghost" size="sm" onClick={() => navigate('/admin/products?filter=low-stock')}>
-                  Hammasi
-                  <ChevronRight className="ml-1 h-4 w-4" />
-                </Button>
-              )}
-            </CardHeader>
-            <CardContent className="max-h-[200px] overflow-y-auto">
-              {dashboardData?.inventory.lowStockProducts && dashboardData.inventory.lowStockProducts.length > 0 ? (
-                <div className="space-y-2">
-                  {dashboardData.inventory.lowStockProducts.slice(0, 5).map((product) => (
-                    <div 
-                      key={product.id} 
-                      className="flex items-center justify-between rounded-lg bg-muted/50 p-3 cursor-pointer hover:bg-muted transition-colors"
-                      onClick={() => navigate(`/admin/products?search=${product.sku}`)}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium truncate">{product.name_uz}</p>
-                        <p className="text-xs text-muted-foreground">{product.sku}</p>
+                {(dashboardData?.inventory.lowStockProducts?.length || 0) > 0 && (
+                  <Button variant="ghost" size="sm" onClick={() => navigate('/admin/products?filter=low-stock')}>
+                    Hammasi
+                    <ChevronRight className="ml-1 h-4 w-4" />
+                  </Button>
+                )}
+              </CardHeader>
+              <CardContent className="max-h-[200px] overflow-y-auto">
+                {dashboardData?.inventory.lowStockProducts && dashboardData.inventory.lowStockProducts.length > 0 ? (
+                  <div className="space-y-2">
+                    {dashboardData.inventory.lowStockProducts.slice(0, 5).map((product) => (
+                      <div 
+                        key={product.id} 
+                        className="flex items-center justify-between rounded-lg bg-muted/50 p-3 cursor-pointer hover:bg-muted transition-colors"
+                        onClick={() => navigate(`/admin/products?search=${product.sku}`)}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium truncate">{product.name_uz}</p>
+                          <p className="text-xs text-muted-foreground">{product.sku}</p>
+                        </div>
+                        <div className="flex items-center gap-2 ml-2">
+                          <Badge variant={product.quantity === 0 ? 'destructive' : 'secondary'} className="whitespace-nowrap">
+                            {product.quantity} / {product.min_stock_level}
+                          </Badge>
+                          <div className={cn(
+                            "h-2 w-2 rounded-full",
+                            product.quantity === 0 ? "bg-destructive" : "bg-warning"
+                          )} />
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2 ml-2">
-                        <Badge variant={product.quantity === 0 ? 'destructive' : 'secondary'} className="whitespace-nowrap">
-                          {product.quantity} / {product.min_stock_level}
-                        </Badge>
-                        <div className={cn(
-                          "h-2 w-2 rounded-full",
-                          product.quantity === 0 ? "bg-destructive" : "bg-warning"
-                        )} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-6 text-muted-foreground">
-                  <Package className="h-8 w-8 mb-2 opacity-50" />
-                  <p>Kam qolgan mahsulot yo'q</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-6 text-muted-foreground">
+                    <Package className="h-8 w-8 mb-2 opacity-50" />
+                    <p>Kam qolgan mahsulot yo'q</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </div>
 
         {/* Charts Row */}
@@ -507,7 +556,7 @@ const Dashboard: React.FC = () => {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle className="text-lg">Ombor harakatlari (30 kun)</CardTitle>
+                <CardTitle className="text-lg">Ombor harakatlari ({getDateRangeLabel()})</CardTitle>
                 <CardDescription>Kirim va chiqim statistikasi</CardDescription>
               </div>
               <Button variant="ghost" size="sm" onClick={() => navigate('/admin/inventory')}>

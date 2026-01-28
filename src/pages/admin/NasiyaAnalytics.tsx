@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -28,15 +28,25 @@ import {
   Pie,
   Cell,
 } from 'recharts';
-import { format } from 'date-fns';
+import { format, subDays, startOfDay, endOfDay } from 'date-fns';
 import { TrendingUp, TrendingDown, Users, FileText, DollarSign, AlertTriangle } from 'lucide-react';
-import { useUnifiedDashboard, formatPrice, formatShortPrice } from '@/hooks/useUnifiedDashboard';
+import { useUnifiedDashboard, formatPrice, formatShortPrice, DateRange } from '@/hooks/useUnifiedDashboard';
 
 const NasiyaAnalytics = () => {
   const [period, setPeriod] = useState<string>('30');
 
+  // Convert period to date range
+  const dateRange = useMemo<DateRange>(() => {
+    const today = new Date();
+    const days = Number(period);
+    return {
+      from: startOfDay(subDays(today, days - 1)),
+      to: endOfDay(today),
+    };
+  }, [period]);
+
   // Use unified dashboard data - all metrics derived from source tables
-  const { data: dashboardData, isLoading } = useUnifiedDashboard(Number(period));
+  const { data: dashboardData, isLoading } = useUnifiedDashboard(dateRange);
 
   const credit = dashboardData?.credit;
 
