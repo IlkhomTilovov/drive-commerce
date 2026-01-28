@@ -4,7 +4,7 @@ import { Layout } from '@/components/layout/Layout';
 import { HeroSection } from '@/components/home/HeroSection';
 import { BrandsSection } from '@/components/home/BrandsSection';
 import { FeaturedProducts } from '@/components/home/FeaturedProducts';
-import { StatsSection } from '@/components/home/StatsSection';
+
 import { useLanguage } from '@/contexts/LanguageContext';
 
 const Index: React.FC = () => {
@@ -38,7 +38,6 @@ const Index: React.FC = () => {
       
       <Layout>
         <HeroSection />
-        <StatsSection />
         <BrandsSection />
         <FeaturedProducts />
       </Layout>
