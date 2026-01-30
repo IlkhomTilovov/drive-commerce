@@ -117,11 +117,11 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
           brand:brands(name_uz),
           category:categories(name_uz)
         `),
-        // Stock movements for selected date range
+        // Stock movements for selected date range (use stock_date for user-selected date)
         supabase.from('stock_movements').select('*')
-          .gte('created_at', rangeStart)
-          .lte('created_at', rangeEnd)
-          .order('created_at', { ascending: true }),
+          .gte('stock_date', rangeStart)
+          .lte('stock_date', rangeEnd)
+          .order('stock_date', { ascending: true }),
         // All contracts (for status distribution)
         supabase.from('nasiya_contracts').select('*, customer:customers(full_name, phone)'),
         // All confirmed payments (for total calculations)
@@ -175,10 +175,11 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
       const stockIn = stockMovements.filter(m => m.movement_type === 'in');
       const stockOut = stockMovements.filter(m => m.movement_type === 'out');
 
-      // Group movements by day for chart
+      // Group movements by day for chart (use stock_date)
       const movementsByDayMap: Record<string, { in: number; out: number }> = {};
       stockMovements.forEach(m => {
-        const day = format(new Date(m.created_at), 'dd.MM');
+        const dateToUse = m.stock_date || m.created_at;
+        const day = format(new Date(dateToUse), 'dd.MM');
         if (!movementsByDayMap[day]) movementsByDayMap[day] = { in: 0, out: 0 };
         if (m.movement_type === 'in') {
           movementsByDayMap[day].in += m.quantity;
