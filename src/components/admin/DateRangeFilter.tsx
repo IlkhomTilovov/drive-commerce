@@ -121,9 +121,16 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
       {/* Custom Date Range Popover */}
       <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
         <PopoverTrigger asChild>
-          <span className="hidden" />
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className={cn("gap-2", preset !== 'custom' && "hidden")}
+          >
+            <CalendarIcon className="h-4 w-4" />
+            Sana tanlash
+          </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="end">
+        <PopoverContent className="w-auto p-0 pointer-events-auto" align="end" sideOffset={8}>
           <div className="p-4 space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -133,7 +140,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
                   selected={tempFrom}
                   onSelect={setTempFrom}
                   disabled={(date) => date > new Date()}
-                  className={cn("p-3 pointer-events-auto border rounded-md")}
+                  className="p-3 pointer-events-auto border rounded-md"
                 />
               </div>
               <div className="space-y-2">
@@ -143,7 +150,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
                   selected={tempTo}
                   onSelect={setTempTo}
                   disabled={(date) => date > new Date() || (tempFrom && date < tempFrom)}
-                  className={cn("p-3 pointer-events-auto border rounded-md")}
+                  className="p-3 pointer-events-auto border rounded-md"
                 />
               </div>
             </div>
