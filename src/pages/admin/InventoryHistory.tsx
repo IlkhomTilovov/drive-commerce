@@ -346,6 +346,45 @@ const InventoryHistory: React.FC = () => {
                 </SelectContent>
               </Select>
 
+              {/* Date Range - Now visible by default */}
+              <div className="flex items-center gap-2">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className="w-[130px] justify-start text-left font-normal">
+                      <Calendar className="mr-2 h-4 w-4" />
+                      {dateFrom ? format(dateFrom, 'dd.MM.yy') : 'Boshlanish'}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0 pointer-events-auto" align="start">
+                    <CalendarComponent
+                      mode="single"
+                      selected={dateFrom}
+                      onSelect={(d) => { setDateFrom(d); setCurrentPage(1); }}
+                      disabled={(date) => date > new Date()}
+                      className="p-3 pointer-events-auto"
+                    />
+                  </PopoverContent>
+                </Popover>
+                <span className="text-muted-foreground">—</span>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className="w-[130px] justify-start text-left font-normal">
+                      <Calendar className="mr-2 h-4 w-4" />
+                      {dateTo ? format(dateTo, 'dd.MM.yy') : 'Tugash'}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0 pointer-events-auto" align="start">
+                    <CalendarComponent
+                      mode="single"
+                      selected={dateTo}
+                      onSelect={(d) => { setDateTo(d); setCurrentPage(1); }}
+                      disabled={(date) => date > new Date() || (dateFrom && date < dateFrom)}
+                      className="p-3 pointer-events-auto"
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+
               {/* Toggle Filters Button */}
               <Button 
                 variant={showFilters ? "default" : "outline"} 
@@ -371,7 +410,7 @@ const InventoryHistory: React.FC = () => {
 
             {/* Advanced Filters */}
             {showFilters && (
-              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 border-t pt-4">
+              <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 border-t pt-4">
                 {/* Brand Filter */}
                 <div className="space-y-2">
                   <Label className="text-sm text-muted-foreground">Brend</Label>
@@ -424,45 +463,6 @@ const InventoryHistory: React.FC = () => {
                     </SelectContent>
                   </Select>
                 </div>
-
-                {/* Date Range */}
-                <div className="space-y-2">
-                  <Label className="text-sm text-muted-foreground">Sana oralig'i</Label>
-                  <div className="flex gap-2">
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button variant="outline" className="flex-1 justify-start text-left font-normal">
-                          <Calendar className="mr-2 h-4 w-4" />
-                          {dateFrom ? format(dateFrom, 'dd.MM.yy') : 'Dan'}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <CalendarComponent
-                          mode="single"
-                          selected={dateFrom}
-                          onSelect={(d) => { setDateFrom(d); setCurrentPage(1); }}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button variant="outline" className="flex-1 justify-start text-left font-normal">
-                          <Calendar className="mr-2 h-4 w-4" />
-                          {dateTo ? format(dateTo, 'dd.MM.yy') : 'Gacha'}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <CalendarComponent
-                          mode="single"
-                          selected={dateTo}
-                          onSelect={(d) => { setDateTo(d); setCurrentPage(1); }}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
-                  </div>
-                </div>
               </div>
             )}
           </CardHeader>
@@ -476,7 +476,14 @@ const InventoryHistory: React.FC = () => {
               <>
                 {/* Results summary */}
                 <div className="mb-4 flex items-center justify-between text-sm text-muted-foreground">
-                  <span>Jami: {filteredMovements.length} ta harakat</span>
+                  <span>
+                    Jami: {filteredMovements.length} ta harakat
+                    {(dateFrom || dateTo) && (
+                      <span className="ml-2">
+                        ({dateFrom ? format(dateFrom, 'dd.MM.yyyy') : '...'} — {dateTo ? format(dateTo, 'dd.MM.yyyy') : '...'})
+                      </span>
+                    )}
+                  </span>
                   {totalPages > 1 && (
                     <span>Sahifa {currentPage} / {totalPages}</span>
                   )}
