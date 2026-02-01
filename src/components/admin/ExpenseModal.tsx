@@ -30,14 +30,17 @@ import {
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 
-type ExpenseType = 'rent' | 'salary' | 'transport' | 'advertising' | 'utilities' | 'other';
+type ExpenseType = 'rent' | 'salary' | 'transport' | 'advertising' | 'utilities' | 'tax' | 'delivery' | 'office_expenses' | 'other';
 type PaymentMethodType = 'cash' | 'card' | 'bank';
 
 const expenseTypeLabels: Record<ExpenseType, string> = {
   rent: 'Ijara',
-  salary: 'Maosh',
+  salary: 'Ish haqi',
   transport: 'Transport',
   advertising: 'Reklama',
+  tax: 'Soliq',
+  delivery: 'Yetkazib berish',
+  office_expenses: 'Ofis xarajatlari',
   utilities: 'Kommunal',
   other: 'Boshqa',
 };
@@ -45,7 +48,7 @@ const expenseTypeLabels: Record<ExpenseType, string> = {
 const paymentMethodLabels: Record<PaymentMethodType, string> = {
   cash: 'Naqd',
   card: 'Karta',
-  bank: 'Bank',
+  bank: 'Bank o\'tkazmasi',
 };
 
 interface ExpenseModalProps {

@@ -44,7 +44,7 @@ import { cn } from '@/lib/utils';
 import { ExpenseModal } from '@/components/admin/ExpenseModal';
 
 // Type definitions
-type ExpenseType = 'rent' | 'salary' | 'transport' | 'advertising' | 'utilities' | 'other';
+type ExpenseType = 'rent' | 'salary' | 'transport' | 'advertising' | 'utilities' | 'tax' | 'delivery' | 'office_expenses' | 'other';
 type PaymentMethodType = 'cash' | 'card' | 'bank';
 type ExpenseStatus = 'pending' | 'confirmed';
 
@@ -70,9 +70,12 @@ interface AdminProfile {
 
 const expenseTypeLabels: Record<ExpenseType, string> = {
   rent: 'Ijara',
-  salary: 'Maosh',
+  salary: 'Ish haqi',
   transport: 'Transport',
   advertising: 'Reklama',
+  tax: 'Soliq',
+  delivery: 'Yetkazib berish',
+  office_expenses: 'Ofis xarajatlari',
   utilities: 'Kommunal',
   other: 'Boshqa',
 };
@@ -80,7 +83,7 @@ const expenseTypeLabels: Record<ExpenseType, string> = {
 const paymentMethodLabels: Record<PaymentMethodType, string> = {
   cash: 'Naqd',
   card: 'Karta',
-  bank: 'Bank',
+  bank: 'Bank o\'tkazmasi',
 };
 
 const statusLabels: Record<ExpenseStatus, string> = {
