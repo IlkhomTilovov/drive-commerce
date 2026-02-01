@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { format, subDays, startOfDay, endOfDay, startOfYesterday, endOfYesterday, startOfMonth } from 'date-fns';
+import { format, subDays, subMonths, startOfDay, endOfDay, startOfYesterday, endOfYesterday, startOfMonth } from 'date-fns';
 import { CalendarIcon, ChevronDown, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -138,6 +138,7 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
                   mode="single"
                   selected={tempFrom}
                   onSelect={setTempFrom}
+                  defaultMonth={subMonths(new Date(), 1)}
                   disabled={(date) => date > new Date()}
                   className="p-3 pointer-events-auto border rounded-md"
                 />
