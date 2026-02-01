@@ -23,6 +23,11 @@ import {
   FileText,
   TrendingDown,
   Receipt,
+  ShoppingCart,
+  Banknote,
+  BadgeCheck,
+  CircleDollarSign,
+  Wallet,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -48,6 +53,10 @@ import {
   Pie,
   Cell,
   Legend,
+  LineChart,
+  Line,
+  Area,
+  AreaChart,
 } from 'recharts';
 import { format, startOfMonth } from 'date-fns';
 import { useUnifiedDashboard, formatPrice, formatShortPrice, DateRange } from '@/hooks/useUnifiedDashboard';
@@ -267,6 +276,71 @@ const Dashboard: React.FC = () => {
     },
   ];
 
+  // Sales summary cards - Date filtered (from orders)
+  const salesCards = [
+    {
+      title: 'Jami savdo',
+      value: formatShortPrice(dashboardData?.sales?.totalRevenue || 0),
+      subValue: `${dashboardData?.sales?.totalOrders || 0} ta buyurtma`,
+      icon: ShoppingCart,
+      color: 'text-primary',
+      bgColor: 'bg-primary/10',
+      borderColor: 'border-primary/30',
+      onClick: () => navigate('/admin/orders'),
+    },
+    {
+      title: 'Naqd savdo',
+      value: formatShortPrice(dashboardData?.sales?.cashAmount || 0),
+      subValue: `${dashboardData?.sales?.cashOrders || 0} ta buyurtma`,
+      icon: Banknote,
+      color: 'text-success',
+      bgColor: 'bg-success/10',
+      borderColor: 'border-success/30',
+      onClick: () => navigate('/admin/orders?payment=cash'),
+    },
+    {
+      title: 'Nasiya savdo',
+      value: formatShortPrice(dashboardData?.sales?.nasiyaAmount || 0),
+      subValue: `${dashboardData?.sales?.nasiyaOrders || 0} ta buyurtma`,
+      icon: CreditCard,
+      color: 'text-warning',
+      bgColor: 'bg-warning/10',
+      borderColor: 'border-warning/30',
+      onClick: () => navigate('/admin/orders?payment=nasiya'),
+    },
+    {
+      title: 'Sof foyda',
+      value: formatShortPrice(dashboardData?.sales?.totalProfit || 0),
+      subValue: 'Sotish - Tan narxi',
+      icon: TrendingUp,
+      color: (dashboardData?.sales?.totalProfit || 0) >= 0 ? 'text-success' : 'text-destructive',
+      bgColor: (dashboardData?.sales?.totalProfit || 0) >= 0 ? 'bg-success/10' : 'bg-destructive/10',
+      borderColor: (dashboardData?.sales?.totalProfit || 0) >= 0 ? 'border-success/30' : 'border-destructive/30',
+      onClick: () => navigate('/admin/orders'),
+    },
+  ];
+
+  // Payment status cards
+  const paymentStatusCards = [
+    {
+      title: "To'langan",
+      value: formatShortPrice(dashboardData?.sales?.paidAmount || 0),
+      icon: BadgeCheck,
+      color: 'text-success',
+      bgColor: 'bg-success/10',
+      borderColor: 'border-success/30',
+    },
+    {
+      title: 'Qarzdorlik',
+      value: formatShortPrice(dashboardData?.sales?.remainingDebt || 0),
+      icon: Wallet,
+      color: (dashboardData?.sales?.remainingDebt || 0) > 0 ? 'text-destructive' : 'text-success',
+      bgColor: (dashboardData?.sales?.remainingDebt || 0) > 0 ? 'bg-destructive/10' : 'bg-success/10',
+      borderColor: (dashboardData?.sales?.remainingDebt || 0) > 0 ? 'border-destructive/30' : 'border-success/30',
+      badge: (dashboardData?.sales?.remainingDebt || 0) === 0 ? 'Qarz yo\'q' : undefined,
+    },
+  ];
+
   // Finance summary cards - Expenses (Date filtered)
   const financeCards = [
     {
@@ -280,19 +354,19 @@ const Dashboard: React.FC = () => {
       onClick: () => navigate('/admin/expenses'),
     },
     {
-      title: 'Sof foyda',
+      title: 'Sof balans',
       value: formatShortPrice(
-        (dashboardData?.inventory?.stockIn?.value || 0) - (dashboardData?.expenses?.totalAmount || 0)
+        (dashboardData?.sales?.totalRevenue || 0) - (dashboardData?.expenses?.totalAmount || 0)
       ),
-      subValue: 'Kirim - Rasxod',
-      icon: TrendingUp,
-      color: ((dashboardData?.inventory?.stockIn?.value || 0) - (dashboardData?.expenses?.totalAmount || 0)) >= 0 
+      subValue: 'Savdo - Rasxod',
+      icon: CircleDollarSign,
+      color: ((dashboardData?.sales?.totalRevenue || 0) - (dashboardData?.expenses?.totalAmount || 0)) >= 0 
         ? 'text-success' 
         : 'text-destructive',
-      bgColor: ((dashboardData?.inventory?.stockIn?.value || 0) - (dashboardData?.expenses?.totalAmount || 0)) >= 0 
+      bgColor: ((dashboardData?.sales?.totalRevenue || 0) - (dashboardData?.expenses?.totalAmount || 0)) >= 0 
         ? 'bg-success/10' 
         : 'bg-destructive/10',
-      borderColor: ((dashboardData?.inventory?.stockIn?.value || 0) - (dashboardData?.expenses?.totalAmount || 0)) >= 0 
+      borderColor: ((dashboardData?.sales?.totalRevenue || 0) - (dashboardData?.expenses?.totalAmount || 0)) >= 0 
         ? 'border-success/30' 
         : 'border-destructive/30',
       onClick: () => navigate('/admin/expenses'),
@@ -423,6 +497,119 @@ const Dashboard: React.FC = () => {
               </Card>
             ))}
           </div>
+        </div>
+
+        {/* Sales Summary Cards - Date filtered (from orders) */}
+        <div>
+          <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1">
+            <ShoppingCart className="h-3 w-3" /> Savdo statistikasi ({getDateRangeLabel()})
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {salesCards.map((stat) => (
+              <Card 
+                key={stat.title} 
+                className={cn(
+                  "cursor-pointer transition-all hover:shadow-md hover:scale-[1.02] border-2",
+                  stat.borderColor
+                )}
+                onClick={stat.onClick}
+              >
+                <CardContent className="flex items-center gap-4 p-5">
+                  <div className={cn("flex h-12 w-12 items-center justify-center rounded-xl", stat.bgColor)}>
+                    <stat.icon className={cn("h-6 w-6", stat.color)} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-muted-foreground">{stat.title}</p>
+                    {dataLoading ? (
+                      <Skeleton className="h-8 w-24" />
+                    ) : (
+                      <p className="font-display text-2xl font-bold truncate">{stat.value}</p>
+                    )}
+                    {stat.subValue && (
+                      <p className="text-xs text-muted-foreground">{stat.subValue}</p>
+                    )}
+                  </div>
+                  <ChevronRight className="h-5 w-5 text-muted-foreground/50" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+
+        {/* Payment Status Summary */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          {/* Payment Status Cards */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {paymentStatusCards.map((stat) => (
+              <Card 
+                key={stat.title} 
+                className={cn(
+                  "transition-all border-2",
+                  stat.borderColor
+                )}
+              >
+                <CardContent className="flex items-center gap-4 p-5">
+                  <div className={cn("flex h-12 w-12 items-center justify-center rounded-xl", stat.bgColor)}>
+                    <stat.icon className={cn("h-6 w-6", stat.color)} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-muted-foreground">{stat.title}</p>
+                    {dataLoading ? (
+                      <Skeleton className="h-8 w-24" />
+                    ) : (
+                      <p className="font-display text-2xl font-bold truncate">{stat.value}</p>
+                    )}
+                    {stat.badge && (
+                      <Badge variant="default" className="mt-1 bg-success hover:bg-success/90">
+                        {stat.badge}
+                      </Badge>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          
+          {/* Sales by Payment Method Pie Chart */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <CircleDollarSign className="h-5 w-5 text-primary" />
+                Savdo taqsimoti
+              </CardTitle>
+              <CardDescription>Naqd vs Nasiya savdo</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {dashboardData?.sales?.salesByPaymentMethod && dashboardData.sales.salesByPaymentMethod.length > 0 ? (
+                <ResponsiveContainer width="100%" height={180}>
+                  <PieChart>
+                    <Pie
+                      data={dashboardData.sales.salesByPaymentMethod}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={40}
+                      outerRadius={70}
+                      fill="#8884d8"
+                      paddingAngle={5}
+                      dataKey="value"
+                      label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                    >
+                      {dashboardData.sales.salesByPaymentMethod.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip 
+                      formatter={(value: number) => [formatPrice(value, 'uz'), 'Summa']}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-[180px] items-center justify-center">
+                  <p className="text-muted-foreground">Ma'lumot yo'q</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
         {/* Credit Summary Cards */}
@@ -570,7 +757,120 @@ const Dashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Charts Row */}
+        {/* Sales Charts Row */}
+        <div className="grid gap-4 lg:grid-cols-2">
+          {/* Daily Sales Area Chart */}
+          <Card className="border-2 border-primary/20">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5 text-primary" />
+                  Kunlik savdo
+                </CardTitle>
+                <CardDescription>Savdo hajmi dinamikasi ({getDateRangeLabel()})</CardDescription>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => navigate('/admin/orders')}>
+                Buyurtmalar
+                <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {dashboardData?.sales?.salesByDay && dashboardData.sales.salesByDay.length > 0 ? (
+                <ResponsiveContainer width="100%" height={280}>
+                  <AreaChart data={dashboardData.sales.salesByDay}>
+                    <defs>
+                      <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis dataKey="day" tick={{ fontSize: 12 }} />
+                    <YAxis 
+                      tick={{ fontSize: 12 }} 
+                      tickFormatter={(value) => formatShortPrice(value)}
+                    />
+                    <Tooltip 
+                      formatter={(value: number, name: string) => {
+                        if (name === 'amount') return [formatPrice(value, 'uz'), 'Summa'];
+                        return [value, 'Buyurtmalar'];
+                      }}
+                      labelFormatter={(label) => `Kun: ${label}`}
+                    />
+                    <Area 
+                      type="monotone" 
+                      dataKey="amount" 
+                      stroke="hsl(var(--primary))" 
+                      fillOpacity={1} 
+                      fill="url(#colorSales)" 
+                      strokeWidth={2}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey="count" 
+                      stroke="hsl(var(--success))" 
+                      strokeWidth={2}
+                      dot={{ fill: 'hsl(var(--success))', strokeWidth: 2 }}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-[280px] items-center justify-center">
+                  <p className="text-muted-foreground">Ma'lumot yo'q</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Orders by Status Pie Chart */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <ShoppingCart className="h-5 w-5 text-primary" />
+                  Buyurtmalar holati
+                </CardTitle>
+                <CardDescription>Status bo'yicha taqsimot</CardDescription>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => navigate('/admin/orders')}>
+                Hammasi
+                <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {dashboardData?.sales?.ordersByStatus && dashboardData.sales.ordersByStatus.length > 0 ? (
+                <ResponsiveContainer width="100%" height={280}>
+                  <PieChart>
+                    <Pie
+                      data={dashboardData.sales.ordersByStatus}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      outerRadius={100}
+                      fill="#8884d8"
+                      dataKey="value"
+                      label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                    >
+                      {dashboardData.sales.ordersByStatus.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip 
+                      formatter={(value: number) => [`${value} ta buyurtma`, 'Soni']}
+                    />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-[280px] items-center justify-center">
+                  <p className="text-muted-foreground">Ma'lumot yo'q</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Inventory Charts Row */}
         <div className="grid gap-4 lg:grid-cols-2">
           {/* Products by Brand Pie Chart */}
           <Card>

@@ -34,6 +34,41 @@ export interface UnifiedDashboardData {
     todayOut: { count: number; quantity: number; value: number };
   };
   
+  // Sales metrics - date-filtered from orders
+  sales: {
+    // Summary stats
+    totalOrders: number;
+    totalRevenue: number;
+    paidAmount: number;
+    nasiyaAmount: number;
+    remainingDebt: number;
+    // Order counts by status
+    ordersNew: number;
+    ordersProcessing: number;
+    ordersConfirmed: number;
+    ordersCompleted: number;
+    ordersCancelled: number;
+    // Payment method breakdown
+    cashOrders: number;
+    cashAmount: number;
+    nasiyaOrders: number;
+    // Profit
+    totalProfit: number;
+    // Charts data
+    salesByDay: Array<{ day: string; amount: number; count: number }>;
+    salesByPaymentMethod: Array<{ name: string; value: number; color: string }>;
+    ordersByStatus: Array<{ name: string; value: number; color: string }>;
+    recentOrders: Array<{
+      id: string;
+      customer_name: string;
+      phone: string;
+      total_amount: number;
+      status: string;
+      payment_method: string;
+      created_at: string;
+    }>;
+  };
+  
   // Credit metrics - date-dependent
   credit: {
     // Date-filtered
@@ -114,6 +149,8 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
         customersRes,
         rangeContractsRes,
         expensesRes,
+        ordersRes,
+        orderItemsRes,
       ] = await Promise.all([
         // Brands count
         supabase.from('brands').select('id', { count: 'exact', head: true }),
@@ -160,6 +197,18 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
           .eq('status', 'confirmed')
           .gte('expense_date', format(new Date(rangeStart), 'yyyy-MM-dd'))
           .lte('expense_date', format(new Date(rangeEnd), 'yyyy-MM-dd')),
+        // Orders in date range (for sales stats)
+        supabase.from('orders').select('*')
+          .gte('created_at', rangeStart)
+          .lte('created_at', rangeEnd)
+          .order('created_at', { ascending: false }),
+        // Order items with profit (for all orders in range)
+        supabase.from('order_items').select(`
+          id, order_id, product_id, quantity, price, purchase_price, subtotal,
+          order:orders!inner(id, created_at, status)
+        `)
+          .gte('order.created_at', rangeStart)
+          .lte('order.created_at', rangeEnd),
       ]);
 
       const products = productsRes.data || [];
@@ -171,6 +220,25 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
       const customers = customersRes.data || [];
       const rangeContracts = rangeContractsRes.data || [];
       const expenses = (expensesRes.data || []) as Array<{ expense_type: string; amount: number }>;
+      const orders = (ordersRes.data || []) as Array<{
+        id: string;
+        customer_name: string;
+        phone: string;
+        total_amount: number;
+        status: string;
+        payment_method: string | null;
+        created_at: string;
+      }>;
+      const orderItems = (orderItemsRes.data || []) as Array<{
+        id: string;
+        order_id: string;
+        product_id: string;
+        quantity: number;
+        price: number;
+        purchase_price: number;
+        subtotal: number;
+        order: { id: string; created_at: string; status: string } | null;
+      }>;
 
       // =====================
       // INVENTORY CALCULATIONS (REAL-TIME - date-independent)
@@ -328,6 +396,84 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
         amount,
       }));
 
+      // =====================
+      // SALES CALCULATIONS (DATE-FILTERED from orders)
+      // =====================
+      // Filter out cancelled orders for most calculations
+      const nonCancelledOrders = orders.filter(o => o.status !== 'cancelled');
+      const cancelledOrders = orders.filter(o => o.status === 'cancelled');
+      
+      // Order counts by status
+      const ordersNew = orders.filter(o => o.status === 'new').length;
+      const ordersProcessing = orders.filter(o => o.status === 'processing').length;
+      const ordersConfirmed = orders.filter(o => o.status === 'confirmed').length;
+      const ordersCompleted = orders.filter(o => o.status === 'completed').length;
+      const ordersCancelled = cancelledOrders.length;
+      
+      // Total revenue (from non-cancelled orders)
+      const totalRevenue = nonCancelledOrders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+      
+      // Payment method breakdown
+      const cashOrders = nonCancelledOrders.filter(o => o.payment_method === 'cash' || !o.payment_method);
+      const nasiyaOrders = nonCancelledOrders.filter(o => o.payment_method === 'nasiya');
+      const cashAmount = cashOrders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+      const nasiyaAmount = nasiyaOrders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+      
+      // For nasiya orders, paid amount comes from nasiya_payments (already calculated above)
+      // For cash orders, consider them fully paid
+      const paidAmount = cashAmount + paymentsAmountInRange;
+      const salesRemainingDebt = nasiyaAmount - paymentsAmountInRange;
+      
+      // Calculate profit from order items (only from non-cancelled orders)
+      const nonCancelledOrderIds = new Set(nonCancelledOrders.map(o => o.id));
+      const profitableItems = orderItems.filter(item => 
+        item.order && nonCancelledOrderIds.has(item.order.id)
+      );
+      const totalProfit = profitableItems.reduce((sum, item) => {
+        const profit = (Number(item.price) - Number(item.purchase_price || 0)) * item.quantity;
+        return sum + profit;
+      }, 0);
+      
+      // Sales by day for chart
+      const salesByDayMap: Record<string, { amount: number; count: number }> = {};
+      nonCancelledOrders.forEach(o => {
+        const day = format(new Date(o.created_at), 'dd.MM');
+        if (!salesByDayMap[day]) salesByDayMap[day] = { amount: 0, count: 0 };
+        salesByDayMap[day].amount += Number(o.total_amount || 0);
+        salesByDayMap[day].count += 1;
+      });
+      const salesByDay = Object.entries(salesByDayMap).map(([day, data]) => ({
+        day,
+        amount: data.amount,
+        count: data.count,
+      }));
+      
+      // Payment method pie chart data
+      const salesByPaymentMethod = [
+        { name: 'Naqd savdo', value: cashAmount, color: '#22c55e' },
+        { name: 'Nasiya savdo', value: nasiyaAmount, color: '#f97316' },
+      ].filter(item => item.value > 0);
+      
+      // Orders by status pie chart data
+      const ordersByStatus = [
+        { name: 'Yangi', value: ordersNew, color: '#3b82f6' },
+        { name: 'Jarayonda', value: ordersProcessing, color: '#f59e0b' },
+        { name: 'Tasdiqlangan', value: ordersConfirmed, color: '#10b981' },
+        { name: 'Yakunlangan', value: ordersCompleted, color: '#6b7280' },
+        { name: 'Bekor qilingan', value: ordersCancelled, color: '#ef4444' },
+      ].filter(item => item.value > 0);
+      
+      // Recent orders (last 10)
+      const recentOrders = orders.slice(0, 10).map(o => ({
+        id: o.id,
+        customer_name: o.customer_name,
+        phone: o.phone,
+        total_amount: o.total_amount,
+        status: o.status,
+        payment_method: o.payment_method || 'cash',
+        created_at: o.created_at,
+      }));
+
       return {
         inventory: {
           totalProducts,
@@ -342,6 +488,26 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
           todayIn: stockInData,
           todayOut: stockOutData,
           movementsByDay,
+        },
+        sales: {
+          totalOrders: nonCancelledOrders.length,
+          totalRevenue,
+          paidAmount,
+          nasiyaAmount,
+          remainingDebt: salesRemainingDebt > 0 ? salesRemainingDebt : 0,
+          ordersNew,
+          ordersProcessing,
+          ordersConfirmed,
+          ordersCompleted,
+          ordersCancelled,
+          cashOrders: cashOrders.length,
+          cashAmount,
+          nasiyaOrders: nasiyaOrders.length,
+          totalProfit,
+          salesByDay,
+          salesByPaymentMethod,
+          ordersByStatus,
+          recentOrders,
         },
         credit: {
           totalCustomers: customers.length,
