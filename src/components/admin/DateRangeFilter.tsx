@@ -9,13 +9,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { Badge } from '@/components/ui/badge';
 
 export type DateRangePreset = 'this_month' | 'today' | 'yesterday' | 'last7days' | 'last30days' | 'custom';
 
@@ -65,75 +58,78 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
   preset,
   onPresetChange,
 }) => {
-  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [showCalendar, setShowCalendar] = useState(false);
   const [tempFrom, setTempFrom] = useState<Date | undefined>(dateRange.from);
   const [tempTo, setTempTo] = useState<Date | undefined>(dateRange.to);
 
   const handlePresetSelect = (selectedPreset: DateRangePreset) => {
     if (selectedPreset === 'custom') {
-      onPresetChange('custom');
-      setCalendarOpen(true);
+      setShowCalendar(true);
+      setTempFrom(dateRange.from);
+      setTempTo(dateRange.to);
     } else {
       onPresetChange(selectedPreset);
       onDateRangeChange(getDateRangeFromPreset(selectedPreset));
+      setShowCalendar(false);
+      setOpen(false);
     }
   };
 
   const handleApplyCustomRange = () => {
     if (tempFrom && tempTo) {
+      onPresetChange('custom');
       onDateRangeChange({
         from: startOfDay(tempFrom),
         to: endOfDay(tempTo),
       });
-      setCalendarOpen(false);
+      setShowCalendar(false);
+      setOpen(false);
     }
   };
 
-  const formatDateRange = () => {
-    if (preset !== 'custom') {
-      return presetLabels[preset];
+  const handleBack = () => {
+    setShowCalendar(false);
+  };
+
+  const formatButtonLabel = () => {
+    if (preset === 'custom') {
+      return `${format(dateRange.from, 'dd.MM.yyyy')} - ${format(dateRange.to, 'dd.MM.yyyy')}`;
     }
-    return `${format(dateRange.from, 'dd.MM.yyyy')} - ${format(dateRange.to, 'dd.MM.yyyy')}`;
+    return presetLabels[preset];
   };
 
   return (
-    <div className="flex items-center gap-2">
-      {/* Preset Dropdown */}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="sm" className="gap-2">
-            <CalendarIcon className="h-4 w-4" />
-            {formatDateRange()}
-            <ChevronDown className="h-3 w-3 opacity-50" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
-          {(Object.keys(presetLabels) as DateRangePreset[]).map((key) => (
-            <DropdownMenuItem
-              key={key}
-              onClick={() => handlePresetSelect(key)}
-              className="flex items-center justify-between"
-            >
-              {presetLabels[key]}
-              {preset === key && <Check className="h-4 w-4" />}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      {/* Custom Date Range Popover */}
-      <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-        <PopoverTrigger asChild>
-          <Button 
-            variant="outline" 
-            size="sm" 
-            className={cn("gap-2", preset !== 'custom' && "hidden")}
-          >
-            <CalendarIcon className="h-4 w-4" />
-            Sana tanlash
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0 pointer-events-auto" align="end" sideOffset={8}>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="sm" className="gap-2">
+          <CalendarIcon className="h-4 w-4" />
+          {formatButtonLabel()}
+          <ChevronDown className="h-3 w-3 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent 
+        className="w-auto p-0 pointer-events-auto bg-popover border shadow-md" 
+        align="end" 
+        sideOffset={8}
+      >
+        {!showCalendar ? (
+          <div className="py-1">
+            {(Object.keys(presetLabels) as DateRangePreset[]).map((key) => (
+              <button
+                key={key}
+                onClick={() => handlePresetSelect(key)}
+                className={cn(
+                  "w-full flex items-center justify-between px-4 py-2 text-sm hover:bg-accent hover:text-accent-foreground transition-colors",
+                  preset === key && "font-medium"
+                )}
+              >
+                {presetLabels[key]}
+                {preset === key && <Check className="h-4 w-4" />}
+              </button>
+            ))}
+          </div>
+        ) : (
           <div className="p-4 space-y-4">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -169,9 +165,9 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setCalendarOpen(false)}
+                  onClick={handleBack}
                 >
-                  Bekor qilish
+                  Orqaga
                 </Button>
                 <Button
                   size="sm"
@@ -183,16 +179,8 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
               </div>
             </div>
           </div>
-        </PopoverContent>
-      </Popover>
-
-      {/* Show active date range badge */}
-      {preset === 'custom' && (
-        <Badge variant="secondary" className="gap-1 hidden sm:flex">
-          <CalendarIcon className="h-3 w-3" />
-          {format(dateRange.from, 'dd.MM')} - {format(dateRange.to, 'dd.MM')}
-        </Badge>
-      )}
-    </div>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 };
