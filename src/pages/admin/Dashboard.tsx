@@ -106,9 +106,9 @@ const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const [selectedMovement, setSelectedMovement] = useState<StockMovement | null>(null);
   
-  // Date range state - default to current month
-  const [datePreset, setDatePreset] = useState<DateRangePreset>('this_month');
-  const [dateRange, setDateRange] = useState<DateRange>(getDateRangeFromPreset('this_month'));
+  // Date range state - default to last 30 days
+  const [datePreset, setDatePreset] = useState<DateRangePreset>('last30days');
+  const [dateRange, setDateRange] = useState<DateRange>(getDateRangeFromPreset('last30days'));
 
   // Use unified dashboard data with date range
   const { data: dashboardData, isLoading: dataLoading } = useUnifiedDashboard(dateRange);
