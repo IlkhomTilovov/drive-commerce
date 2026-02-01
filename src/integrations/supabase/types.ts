@@ -396,6 +396,51 @@ export type Database = {
         }
         Relationships: []
       }
+      expenses: {
+        Row: {
+          amount: number
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          created_by: string | null
+          description: string
+          expense_date: string
+          expense_type: Database["public"]["Enums"]["expense_type"]
+          id: string
+          payment_method: Database["public"]["Enums"]["payment_method_type"]
+          status: Database["public"]["Enums"]["expense_status"]
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          description: string
+          expense_date?: string
+          expense_type: Database["public"]["Enums"]["expense_type"]
+          id?: string
+          payment_method?: Database["public"]["Enums"]["payment_method_type"]
+          status?: Database["public"]["Enums"]["expense_status"]
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          expense_date?: string
+          expense_type?: Database["public"]["Enums"]["expense_type"]
+          id?: string
+          payment_method?: Database["public"]["Enums"]["payment_method_type"]
+          status?: Database["public"]["Enums"]["expense_status"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
       nasiya_audit_log: {
         Row: {
           action: string
@@ -1073,6 +1118,15 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "moderator" | "super_admin"
+      expense_status: "pending" | "confirmed"
+      expense_type:
+        | "rent"
+        | "salary"
+        | "transport"
+        | "advertising"
+        | "utilities"
+        | "other"
+      payment_method_type: "cash" | "card" | "bank"
       stock_in_reason:
         | "supplier_purchase"
         | "returned_product"
@@ -1209,6 +1263,16 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "moderator", "super_admin"],
+      expense_status: ["pending", "confirmed"],
+      expense_type: [
+        "rent",
+        "salary",
+        "transport",
+        "advertising",
+        "utilities",
+        "other",
+      ],
+      payment_method_type: ["cash", "card", "bank"],
       stock_in_reason: [
         "supplier_purchase",
         "returned_product",

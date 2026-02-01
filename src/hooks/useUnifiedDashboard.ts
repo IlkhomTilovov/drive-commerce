@@ -72,6 +72,13 @@ export interface UnifiedDashboardData {
     contractStatusData: Array<{ name: string; value: number; color: string }>;
   };
   
+  // Expenses - date-filtered (only confirmed)
+  expenses: {
+    totalAmount: number;
+    count: number;
+    byType: Array<{ type: string; amount: number }>;
+  };
+  
   // Common - date-independent
   brands: number;
   categories: number;
@@ -106,6 +113,7 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
         scheduleRes,
         customersRes,
         rangeContractsRes,
+        expensesRes,
       ] = await Promise.all([
         // Brands count
         supabase.from('brands').select('id', { count: 'exact', head: true }),
@@ -147,6 +155,11 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
         supabase.from('nasiya_contracts').select('id, customer_id')
           .gte('created_at', rangeStart)
           .lte('created_at', rangeEnd),
+        // Expenses in date range (only confirmed)
+        supabase.from('expenses').select('*')
+          .eq('status', 'confirmed')
+          .gte('expense_date', format(new Date(rangeStart), 'yyyy-MM-dd'))
+          .lte('expense_date', format(new Date(rangeEnd), 'yyyy-MM-dd')),
       ]);
 
       const products = productsRes.data || [];
@@ -157,6 +170,7 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
       const overdueSchedules = scheduleRes.data || [];
       const customers = customersRes.data || [];
       const rangeContracts = rangeContractsRes.data || [];
+      const expenses = (expensesRes.data || []) as Array<{ expense_type: string; amount: number }>;
 
       // =====================
       // INVENTORY CALCULATIONS (REAL-TIME - date-independent)
@@ -301,6 +315,19 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
         value: stockOut.reduce((sum, m) => sum + (m.total_amount || 0), 0),
       };
 
+      // =====================
+      // EXPENSES CALCULATIONS (DATE-FILTERED, CONFIRMED ONLY)
+      // =====================
+      const totalExpensesAmount = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
+      const expensesByTypeMap: Record<string, number> = {};
+      expenses.forEach(e => {
+        expensesByTypeMap[e.expense_type] = (expensesByTypeMap[e.expense_type] || 0) + Number(e.amount);
+      });
+      const expensesByType = Object.entries(expensesByTypeMap).map(([type, amount]) => ({
+        type,
+        amount,
+      }));
+
       return {
         inventory: {
           totalProducts,
@@ -336,6 +363,11 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
           topDebtors,
           paymentsByDay,
           contractStatusData,
+        },
+        expenses: {
+          totalAmount: totalExpensesAmount,
+          count: expenses.length,
+          byType: expensesByType,
         },
         brands: brandsRes.count || 0,
         categories: categoriesRes.count || 0,
