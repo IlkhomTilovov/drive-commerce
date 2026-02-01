@@ -1135,6 +1135,9 @@ export type Database = {
         | "advertising"
         | "utilities"
         | "other"
+        | "tax"
+        | "delivery"
+        | "office_expenses"
       payment_method_type: "cash" | "card" | "bank"
       stock_in_reason:
         | "supplier_purchase"
@@ -1280,6 +1283,9 @@ export const Constants = {
         "advertising",
         "utilities",
         "other",
+        "tax",
+        "delivery",
+        "office_expenses",
       ],
       payment_method_type: ["cash", "card", "bank"],
       stock_in_reason: [
