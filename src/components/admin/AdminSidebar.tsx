@@ -18,7 +18,8 @@ import {
   DollarSign,
   BarChart3,
   RotateCcw,
-  UserPlus
+  UserPlus,
+  Receipt
 } from 'lucide-react';
 import { NavLink as RouterNavLink, useNavigate } from 'react-router-dom';
 import {
@@ -68,6 +69,10 @@ const nasiyaMenuItems = [
   { title: 'Shartnomalar', url: '/admin/nasiya/contracts', icon: FileText },
   { title: "To'lovlar", url: '/admin/nasiya/payments', icon: DollarSign },
   { title: 'Nasiya Analitika', url: '/admin/nasiya/analytics', icon: BarChart3 },
+];
+
+const financeMenuItems = [
+  { title: 'Rasxodlar', url: '/admin/expenses', icon: Receipt },
 ];
 
 export const AdminSidebar: React.FC = () => {
@@ -162,6 +167,35 @@ export const AdminSidebar: React.FC = () => {
           <SidebarGroupContent>
             <SidebarMenu>
               {nasiyaMenuItems.map((item) => (
+                <SidebarMenuItem key={item.url}>
+                  <SidebarMenuButton asChild>
+                    <RouterNavLink
+                      to={item.url}
+                      className={({ isActive }) =>
+                        cn(
+                          'flex items-center gap-3 rounded-lg px-3 py-2 transition-colors',
+                          isActive
+                            ? 'bg-primary/10 text-primary'
+                            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                        )
+                      }
+                    >
+                      <item.icon className="h-4 w-4" />
+                      {!collapsed && <span>{item.title}</span>}
+                    </RouterNavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {/* Moliya menyusi */}
+        <SidebarGroup>
+          <SidebarGroupLabel>Moliya</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {financeMenuItems.map((item) => (
                 <SidebarMenuItem key={item.url}>
                   <SidebarMenuButton asChild>
                     <RouterNavLink

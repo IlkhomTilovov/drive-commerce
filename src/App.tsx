@@ -49,6 +49,7 @@ import NasiyaPayments from "./pages/admin/NasiyaPayments";
 import NasiyaAnalytics from "./pages/admin/NasiyaAnalytics";
 import ProductReturns from "./pages/admin/ProductReturns";
 import PendingCustomers from "./pages/admin/PendingCustomers";
+import ExpensesManagement from "./pages/admin/ExpensesManagement";
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -124,6 +125,7 @@ const App = () => (
                       <Route path="nasiya/payments" element={<NasiyaPayments />} />
                       <Route path="nasiya/analytics" element={<NasiyaAnalytics />} />
                       <Route path="returns" element={<ProductReturns />} />
+                      <Route path="expenses" element={<ExpensesManagement />} />
                     </Route>
 
                     <Route path="*" element={<NotFound />} />

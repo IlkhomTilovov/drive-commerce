@@ -22,6 +22,7 @@ import {
   Users,
   FileText,
   TrendingDown,
+  Receipt,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -48,7 +49,7 @@ import {
   Cell,
   Legend,
 } from 'recharts';
-import { format } from 'date-fns';
+import { format, startOfMonth } from 'date-fns';
 import { useUnifiedDashboard, formatPrice, formatShortPrice, DateRange } from '@/hooks/useUnifiedDashboard';
 import { DateRangeFilter, DateRangePreset, getDateRangeFromPreset } from '@/components/admin/DateRangeFilter';
 import { supabase } from '@/integrations/supabase/client';
@@ -96,9 +97,9 @@ const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const [selectedMovement, setSelectedMovement] = useState<StockMovement | null>(null);
   
-  // Date range state
-  const [datePreset, setDatePreset] = useState<DateRangePreset>('today');
-  const [dateRange, setDateRange] = useState<DateRange>(getDateRangeFromPreset('today'));
+  // Date range state - default to current month
+  const [datePreset, setDatePreset] = useState<DateRangePreset>('this_month');
+  const [dateRange, setDateRange] = useState<DateRange>(getDateRangeFromPreset('this_month'));
 
   // Use unified dashboard data with date range
   const { data: dashboardData, isLoading: dataLoading } = useUnifiedDashboard(dateRange);
@@ -129,6 +130,7 @@ const Dashboard: React.FC = () => {
 
   // Get date range label for display
   const getDateRangeLabel = () => {
+    if (datePreset === 'this_month') return 'Joriy oy';
     if (datePreset === 'today') return 'Bugun';
     if (datePreset === 'yesterday') return 'Kecha';
     if (datePreset === 'last7days') return "So'nggi 7 kun";
@@ -262,6 +264,38 @@ const Dashboard: React.FC = () => {
       bgColor: dashboardData?.credit.remainingDebt ? 'bg-destructive/10' : 'bg-success/10',
       borderColor: dashboardData?.credit.remainingDebt ? 'border-destructive/30' : 'border-success/30',
       onClick: () => navigate('/admin/nasiya/analytics'),
+    },
+  ];
+
+  // Finance summary cards - Expenses (Date filtered)
+  const financeCards = [
+    {
+      title: 'Jami rasxod',
+      value: formatShortPrice(dashboardData?.expenses?.totalAmount || 0),
+      subValue: `${dashboardData?.expenses?.count || 0} ta tranzaksiya`,
+      icon: Receipt,
+      color: 'text-destructive',
+      bgColor: 'bg-destructive/10',
+      borderColor: 'border-destructive/30',
+      onClick: () => navigate('/admin/expenses'),
+    },
+    {
+      title: 'Sof foyda',
+      value: formatShortPrice(
+        (dashboardData?.inventory?.stockIn?.value || 0) - (dashboardData?.expenses?.totalAmount || 0)
+      ),
+      subValue: 'Kirim - Rasxod',
+      icon: TrendingUp,
+      color: ((dashboardData?.inventory?.stockIn?.value || 0) - (dashboardData?.expenses?.totalAmount || 0)) >= 0 
+        ? 'text-success' 
+        : 'text-destructive',
+      bgColor: ((dashboardData?.inventory?.stockIn?.value || 0) - (dashboardData?.expenses?.totalAmount || 0)) >= 0 
+        ? 'bg-success/10' 
+        : 'bg-destructive/10',
+      borderColor: ((dashboardData?.inventory?.stockIn?.value || 0) - (dashboardData?.expenses?.totalAmount || 0)) >= 0 
+        ? 'border-success/30' 
+        : 'border-destructive/30',
+      onClick: () => navigate('/admin/expenses'),
     },
   ];
 
@@ -423,7 +457,38 @@ const Dashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Warehouse Value & Low Stock - Real-time (date independent) */}
+        {/* Finance Summary Cards - Date filtered */}
+        <div>
+          <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1">
+            <Receipt className="h-3 w-3" /> Moliya ({getDateRangeLabel()})
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {financeCards.map((stat) => (
+              <Card 
+                key={stat.title} 
+                className={cn(
+                  "cursor-pointer transition-all hover:shadow-md hover:scale-[1.02] border",
+                  stat.borderColor
+                )}
+                onClick={stat.onClick}
+              >
+                <CardContent className="flex items-center gap-3 p-4">
+                  <div className={cn("flex h-10 w-10 items-center justify-center rounded-lg", stat.bgColor)}>
+                    <stat.icon className={cn("h-5 w-5", stat.color)} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-muted-foreground">{stat.title}</p>
+                    <p className="font-display text-lg font-bold truncate">{stat.value}</p>
+                    {stat.subValue && (
+                      <p className="text-xs text-muted-foreground">{stat.subValue}</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+
         <div>
           <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1">
             <DollarSign className="h-3 w-3" /> Joriy holat (real-time)

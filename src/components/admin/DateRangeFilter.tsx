@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { format, subDays, startOfDay, endOfDay, startOfYesterday, endOfYesterday } from 'date-fns';
+import { format, subDays, startOfDay, endOfDay, startOfYesterday, endOfYesterday, startOfMonth } from 'date-fns';
 import { CalendarIcon, ChevronDown, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 
-export type DateRangePreset = 'today' | 'yesterday' | 'last7days' | 'last30days' | 'custom';
+export type DateRangePreset = 'this_month' | 'today' | 'yesterday' | 'last7days' | 'last30days' | 'custom';
 
 export interface DateRange {
   from: Date;
@@ -32,6 +32,7 @@ interface DateRangeFilterProps {
 }
 
 const presetLabels: Record<DateRangePreset, string> = {
+  this_month: 'Joriy oy',
   today: 'Bugun',
   yesterday: 'Kecha',
   last7days: "So'nggi 7 kun",
@@ -42,6 +43,8 @@ const presetLabels: Record<DateRangePreset, string> = {
 export const getDateRangeFromPreset = (preset: DateRangePreset): DateRange => {
   const today = new Date();
   switch (preset) {
+    case 'this_month':
+      return { from: startOfMonth(today), to: endOfDay(today) };
     case 'today':
       return { from: startOfDay(today), to: endOfDay(today) };
     case 'yesterday':
