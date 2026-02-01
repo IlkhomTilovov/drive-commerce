@@ -973,11 +973,14 @@ export type Database = {
           document_number: string | null
           id: string
           movement_type: Database["public"]["Enums"]["stock_movement_type"]
+          paid_amount: number | null
+          payment_status: string | null
           product_id: string
           purchase_price: number | null
           quantity: number
           reason: Database["public"]["Enums"]["stock_out_reason"] | null
           reason_in: Database["public"]["Enums"]["stock_in_reason"] | null
+          remaining_debt: number | null
           stock_date: string | null
           supplier: string | null
           total_amount: number | null
@@ -989,11 +992,14 @@ export type Database = {
           document_number?: string | null
           id?: string
           movement_type: Database["public"]["Enums"]["stock_movement_type"]
+          paid_amount?: number | null
+          payment_status?: string | null
           product_id: string
           purchase_price?: number | null
           quantity: number
           reason?: Database["public"]["Enums"]["stock_out_reason"] | null
           reason_in?: Database["public"]["Enums"]["stock_in_reason"] | null
+          remaining_debt?: number | null
           stock_date?: string | null
           supplier?: string | null
           total_amount?: number | null
@@ -1005,11 +1011,14 @@ export type Database = {
           document_number?: string | null
           id?: string
           movement_type?: Database["public"]["Enums"]["stock_movement_type"]
+          paid_amount?: number | null
+          payment_status?: string | null
           product_id?: string
           purchase_price?: number | null
           quantity?: number
           reason?: Database["public"]["Enums"]["stock_out_reason"] | null
           reason_in?: Database["public"]["Enums"]["stock_in_reason"] | null
+          remaining_debt?: number | null
           stock_date?: string | null
           supplier?: string | null
           total_amount?: number | null

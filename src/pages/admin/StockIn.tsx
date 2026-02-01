@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { ArrowDownToLine, Loader2, Search, Package, TrendingUp, Calculator, AlertTriangle, CheckCircle2, Calendar, FileText, Truck } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -43,6 +44,7 @@ const StockIn: React.FC = () => {
   const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [purchasePrice, setPurchasePrice] = useState('');
+  const [paidAmount, setPaidAmount] = useState('');
   const [supplier, setSupplier] = useState('');
   const [documentNumber, setDocumentNumber] = useState('');
   const [reasonIn, setReasonIn] = useState<string>('');
@@ -77,7 +79,11 @@ const StockIn: React.FC = () => {
   const selectedProduct = products?.find(p => p.id === productId);
   const quantityNum = parseInt(quantity || '0');
   const priceNum = parseFloat(purchasePrice || '0');
+  const paidAmountNum = parseFloat(paidAmount || '0');
   const totalAmount = quantityNum * priceNum;
+  const remainingDebt = Math.max(0, totalAmount - paidAmountNum);
+  const isPaidExceeded = paidAmountNum > totalAmount && totalAmount > 0;
+  const isFullyPaid = totalAmount > 0 && remainingDebt === 0 && !isPaidExceeded;
   const newStock = (selectedProduct?.quantity || 0) + quantityNum;
 
   const stockInMutation = useMutation({
@@ -88,6 +94,8 @@ const StockIn: React.FC = () => {
         movement_type: 'in' as const,
         quantity: quantityNum,
         purchase_price: priceNum || null,
+        total_amount: totalAmount || null,
+        paid_amount: paidAmountNum || 0,
         supplier: supplier || null,
         document_number: documentNumber || null,
         reason_in: reasonIn || null,
@@ -118,6 +126,7 @@ const StockIn: React.FC = () => {
     setProductId('');
     setQuantity('');
     setPurchasePrice('');
+    setPaidAmount('');
     setSupplier('');
     setDocumentNumber('');
     setReasonIn('');
@@ -139,6 +148,11 @@ const StockIn: React.FC = () => {
     }
     if (!purchasePrice || priceNum <= 0) {
       toast({ variant: 'destructive', title: 'Kelish narxini kiriting' });
+      return;
+    }
+    
+    if (isPaidExceeded) {
+      toast({ variant: 'destructive', title: 'To\'langan summa jami summadan oshib ketdi' });
       return;
     }
     
@@ -273,12 +287,63 @@ const StockIn: React.FC = () => {
                   </div>
 
                   {quantityNum > 0 && priceNum > 0 && (
-                    <div className="rounded-lg bg-primary/5 border border-primary/20 p-4">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-muted-foreground">Jami summa:</span>
-                        <span className="font-display text-xl font-bold text-primary">
-                          {formatCurrency(totalAmount)}
-                        </span>
+                    <div className="space-y-3">
+                      <div className="rounded-lg bg-primary/5 border border-primary/20 p-4">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm text-muted-foreground">Jami summa:</span>
+                          <span className="font-display text-xl font-bold text-primary">
+                            {formatCurrency(totalAmount)}
+                          </span>
+                        </div>
+                      </div>
+                      
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <Label>To'langan summa</Label>
+                          <Input
+                            type="number"
+                            min="0"
+                            max={totalAmount}
+                            step="0.01"
+                            value={paidAmount}
+                            onChange={(e) => setPaidAmount(e.target.value)}
+                            placeholder="0"
+                            className={cn(
+                              "text-lg font-medium",
+                              isPaidExceeded && "border-destructive focus-visible:ring-destructive"
+                            )}
+                          />
+                          {isPaidExceeded && (
+                            <p className="text-xs text-destructive">To'langan summa jami summadan oshib ketdi</p>
+                          )}
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Qolgan qarz</Label>
+                          <div className={cn(
+                            "flex h-10 w-full items-center rounded-md border px-3 py-2 text-lg font-medium",
+                            isFullyPaid ? "bg-success/10 border-success text-success" : "bg-muted border-input"
+                          )}>
+                            {formatCurrency(remainingDebt)}
+                          </div>
+                        </div>
+                      </div>
+                      
+                      {/* Payment Status Badge */}
+                      <div className={cn(
+                        "flex items-center gap-2 p-3 rounded-lg",
+                        isFullyPaid ? "bg-success/10 text-success" : remainingDebt > 0 ? "bg-warning/10 text-warning" : ""
+                      )}>
+                        {isFullyPaid ? (
+                          <>
+                            <CheckCircle2 className="h-4 w-4" />
+                            <span className="text-sm font-medium">Qarz qolmadi - To'liq to'langan</span>
+                          </>
+                        ) : remainingDebt > 0 ? (
+                          <>
+                            <AlertTriangle className="h-4 w-4" />
+                            <span className="text-sm font-medium">Qarzdor - {formatCurrency(remainingDebt)} qarz bor</span>
+                          </>
+                        ) : null}
                       </div>
                     </div>
                   )}
@@ -496,6 +561,23 @@ const StockIn: React.FC = () => {
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Jami summa:</span>
                       <span className="font-medium">{formatCurrency(totalAmount)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">To'langan:</span>
+                      <span className="font-medium">{formatCurrency(paidAmountNum)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Qolgan qarz:</span>
+                      <span className={cn("font-medium", isFullyPaid ? "text-success" : "text-warning")}>
+                        {formatCurrency(remainingDebt)}
+                      </span>
+                    </div>
+                    <Separator />
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Holat:</span>
+                      <Badge variant={isFullyPaid ? "default" : "secondary"} className={isFullyPaid ? "bg-success" : "bg-warning"}>
+                        {isFullyPaid ? "To'liq to'langan" : "Qarzdor"}
+                      </Badge>
                     </div>
                     <Separator />
                     <div className="flex justify-between">
