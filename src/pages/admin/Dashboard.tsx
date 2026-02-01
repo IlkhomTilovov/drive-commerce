@@ -28,6 +28,7 @@ import {
   BadgeCheck,
   CircleDollarSign,
   Wallet,
+  Truck,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -380,6 +381,38 @@ const Dashboard: React.FC = () => {
       </Helmet>
 
       <div className="space-y-6">
+        {/* Supplier Debt Alert Banner */}
+        {dashboardData?.supplierDebts && dashboardData.supplierDebts.totalDebt > 0 && (
+          <Card 
+            className="border-2 border-red-500/50 bg-gradient-to-r from-red-500/10 to-red-500/5 cursor-pointer hover:shadow-lg transition-all"
+            onClick={() => navigate('/admin/inventory?type=in&filter=debt')}
+          >
+            <CardContent className="flex items-center justify-between p-4">
+              <div className="flex items-center gap-4">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-red-500/20 animate-pulse">
+                  <Truck className="h-6 w-6 text-red-600" />
+                </div>
+                <div>
+                  <p className="font-semibold text-red-800 dark:text-red-300">
+                    Yetkazib beruvchilarga qarzingiz bor!
+                  </p>
+                  <p className="text-sm text-red-600 dark:text-red-400">
+                    {dashboardData.supplierDebts.debtCount} ta kirim bo'yicha jami{' '}
+                    <strong>{formatPrice(dashboardData.supplierDebts.totalDebt)}</strong> qarz to'lanmagan
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="bg-red-100 text-red-700 border-red-300 dark:bg-red-950 dark:text-red-300 gap-1">
+                  <DollarSign className="h-3 w-3" />
+                  Qarzdor
+                </Badge>
+                <ChevronRight className="h-5 w-5 text-red-500" />
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Pending Customers Alert Banner */}
         {dashboardData?.pendingCustomers && dashboardData.pendingCustomers > 0 && (
           <Card 
