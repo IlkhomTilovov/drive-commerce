@@ -114,6 +114,21 @@ export interface UnifiedDashboardData {
     byType: Array<{ type: string; amount: number }>;
   };
   
+  // Supplier debts - from stock movements with remaining debt
+  supplierDebts: {
+    totalDebt: number;
+    debtCount: number;
+    debts: Array<{
+      id: string;
+      supplier: string;
+      product_name: string;
+      total_amount: number;
+      paid_amount: number;
+      remaining_debt: number;
+      stock_date: string;
+    }>;
+  };
+  
   // Common - date-independent
   brands: number;
   categories: number;
@@ -151,6 +166,7 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
         expensesRes,
         ordersRes,
         orderItemsRes,
+        supplierDebtsRes,
       ] = await Promise.all([
         // Brands count
         supabase.from('brands').select('id', { count: 'exact', head: true }),
@@ -209,6 +225,14 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
         `)
           .gte('order.created_at', rangeStart)
           .lte('order.created_at', rangeEnd),
+        // Supplier debts - stock movements with remaining debt > 0
+        supabase.from('stock_movements').select(`
+          id, supplier, total_amount, paid_amount, remaining_debt, stock_date, payment_status,
+          product:products(name_uz)
+        `)
+          .eq('movement_type', 'in')
+          .gt('remaining_debt', 0)
+          .order('stock_date', { ascending: false }),
       ]);
 
       const products = productsRes.data || [];
@@ -534,6 +558,19 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
           totalAmount: totalExpensesAmount,
           count: expenses.length,
           byType: expensesByType,
+        },
+        supplierDebts: {
+          totalDebt: (supplierDebtsRes.data || []).reduce((sum, d) => sum + Number(d.remaining_debt || 0), 0),
+          debtCount: (supplierDebtsRes.data || []).length,
+          debts: (supplierDebtsRes.data || []).slice(0, 10).map(d => ({
+            id: d.id,
+            supplier: d.supplier || 'Noma\'lum yetkazib beruvchi',
+            product_name: (d.product as any)?.name_uz || 'Noma\'lum mahsulot',
+            total_amount: Number(d.total_amount || 0),
+            paid_amount: Number(d.paid_amount || 0),
+            remaining_debt: Number(d.remaining_debt || 0),
+            stock_date: d.stock_date || '',
+          })),
         },
         brands: brandsRes.count || 0,
         categories: categoriesRes.count || 0,
