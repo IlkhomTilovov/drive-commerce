@@ -3,12 +3,19 @@ import { supabase } from '@/integrations/supabase/client';
 import { DateRange } from './useUnifiedDashboard';
 import { startOfDay, endOfDay } from 'date-fns';
 
+export interface ProductInfo {
+  name: string;
+  price: number;
+  quantity: number;
+}
+
 export interface PaymentDetail {
   id: string;
   contract_id?: string;
   contract_number: string;
   customer_name: string;
   product_names: string[];
+  products: ProductInfo[];
   amount: number;
   payment_method: string;
   created_at: string;
@@ -66,14 +73,20 @@ export const usePaymentDetails = (dateRange?: DateRange, enabled = false) => {
       for (const payment of payments || []) {
         const contract = payment.contract as any;
         let productNames: string[] = [];
+        let products: ProductInfo[] = [];
 
         if (contract?.order_id) {
           const { data: orderItems } = await supabase
             .from('order_items')
-            .select('product_name')
+            .select('product_name, price, quantity')
             .eq('order_id', contract.order_id);
           
           productNames = (orderItems || []).map(item => item.product_name);
+          products = (orderItems || []).map(item => ({
+            name: item.product_name,
+            price: Number(item.price),
+            quantity: item.quantity,
+          }));
         }
 
         paymentDetails.push({
@@ -82,6 +95,7 @@ export const usePaymentDetails = (dateRange?: DateRange, enabled = false) => {
           contract_number: contract?.contract_number || 'N/A',
           customer_name: contract?.customer?.full_name || 'Noma\'lum',
           product_names: productNames,
+          products: products,
           amount: Number(payment.amount),
           payment_method: payment.payment_method,
           created_at: payment.created_at,
