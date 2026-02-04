@@ -11,6 +11,7 @@ import {
   Clock,
   User,
   Search,
+  Eye,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -42,6 +43,7 @@ import {
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { ExpenseModal } from '@/components/admin/ExpenseModal';
+import { ExpenseDetailModal } from '@/components/admin/ExpenseDetailModal';
 
 // Type definitions
 type ExpenseType = 'rent' | 'salary' | 'transport' | 'advertising' | 'utilities' | 'tax' | 'delivery' | 'office_expenses' | 'other';
@@ -108,6 +110,8 @@ const ExpensesManagement: React.FC = () => {
   const [createdByFilter, setCreatedByFilter] = useState<string>('all');
   const [startDate, setStartDate] = useState<Date>(startOfMonth(new Date()));
   const [endDate, setEndDate] = useState<Date>(new Date());
+  const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // Fetch expenses
   const { data: expenses = [], isLoading: expensesLoading } = useQuery({
@@ -413,18 +417,36 @@ const ExpensesManagement: React.FC = () => {
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          {expense.status === 'pending' && isSuperAdmin && (
+                          <div className="flex items-center justify-end gap-2">
                             <Button
                               size="sm"
                               variant="outline"
                               className="gap-1"
-                              onClick={() => confirmMutation.mutate(expense.id)}
-                              disabled={confirmMutation.isPending}
+                              onClick={() => {
+                                setSelectedExpense({
+                                  ...expense,
+                                  created_by_name: getAdminName(expense.created_by),
+                                  confirmed_by_name: expense.confirmed_by ? getAdminName(expense.confirmed_by) : undefined,
+                                } as any);
+                                setIsDetailModalOpen(true);
+                              }}
                             >
-                              <Check className="h-3 w-3" />
-                              Tasdiqlash
+                              <Eye className="h-3 w-3" />
+                              Ko'rish
                             </Button>
-                          )}
+                            {expense.status === 'pending' && isSuperAdmin && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="gap-1"
+                                onClick={() => confirmMutation.mutate(expense.id)}
+                                disabled={confirmMutation.isPending}
+                              >
+                                <Check className="h-3 w-3" />
+                                Tasdiqlash
+                              </Button>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -440,6 +462,13 @@ const ExpensesManagement: React.FC = () => {
       <ExpenseModal
         open={isModalOpen}
         onOpenChange={setIsModalOpen}
+      />
+
+      {/* Expense Detail Modal */}
+      <ExpenseDetailModal
+        open={isDetailModalOpen}
+        onOpenChange={setIsDetailModalOpen}
+        expense={selectedExpense}
       />
     </>
   );
