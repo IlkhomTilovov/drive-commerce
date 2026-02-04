@@ -9,9 +9,19 @@ export interface ProductInfo {
   quantity: number;
 }
 
+export interface StockOutDetails {
+  product_id?: string;
+  product_sku?: string;
+  brand_name?: string;
+  category_name?: string;
+  document_number?: string | null;
+  comment?: string | null;
+}
+
 export interface PaymentDetail {
   id: string;
   contract_id?: string;
+  stock_out_id?: string;
   contract_number: string;
   customer_name: string;
   product_names: string[];
@@ -20,7 +30,8 @@ export interface PaymentDetail {
   payment_method: string;
   created_at: string;
   status: string;
-  type: 'nasiya_payment' | 'stock_out'; // Added type to distinguish
+  type: 'nasiya_payment' | 'stock_out';
+  stock_out_details?: StockOutDetails;
 }
 
 export interface DebtDetail {
@@ -79,7 +90,9 @@ export const usePaymentDetails = (dateRange?: DateRange, enabled = false) => {
           stock_date,
           created_at,
           reason,
-          product:products(name_uz, sku)
+          document_number,
+          comment,
+          product:products(id, name_uz, sku, brand:brands(name_uz), category:categories(name_uz))
         `)
         .eq('movement_type', 'out')
         .eq('reason', 'sale')
@@ -136,6 +149,7 @@ export const usePaymentDetails = (dateRange?: DateRange, enabled = false) => {
 
         paymentDetails.push({
           id: stockOut.id,
+          stock_out_id: stockOut.id,
           contract_id: undefined,
           contract_number: 'Chiqim',
           customer_name: 'Naqd sotuv',
@@ -150,6 +164,14 @@ export const usePaymentDetails = (dateRange?: DateRange, enabled = false) => {
           created_at: stockOut.stock_date || stockOut.created_at,
           status: 'confirmed',
           type: 'stock_out',
+          stock_out_details: {
+            product_id: product?.id,
+            product_sku: product?.sku,
+            brand_name: product?.brand?.name_uz,
+            category_name: product?.category?.name_uz,
+            document_number: stockOut.document_number,
+            comment: stockOut.comment,
+          },
         });
       }
 

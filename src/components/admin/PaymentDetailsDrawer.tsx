@@ -26,6 +26,7 @@ import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatPrice } from '@/hooks/useUnifiedDashboard';
 import { ContractDetailModal } from './ContractDetailModal';
+import { StockOutDetailModal } from './StockOutDetailModal';
 
 interface ProductInfo {
   name: string;
@@ -33,9 +34,19 @@ interface ProductInfo {
   quantity: number;
 }
 
+interface StockOutDetails {
+  product_id?: string;
+  product_sku?: string;
+  brand_name?: string;
+  category_name?: string;
+  document_number?: string | null;
+  comment?: string | null;
+}
+
 interface PaymentItem {
   id: string;
   contract_id?: string;
+  stock_out_id?: string;
   contract_number: string;
   customer_name: string;
   product_names: string[];
@@ -45,6 +56,7 @@ interface PaymentItem {
   created_at: string;
   status: string;
   type?: 'nasiya_payment' | 'stock_out';
+  stock_out_details?: StockOutDetails;
 }
 
 interface PaymentDetailsDrawerProps {
@@ -70,12 +82,19 @@ export const PaymentDetailsDrawer: React.FC<PaymentDetailsDrawerProps> = ({
 }) => {
   const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedStockOut, setSelectedStockOut] = useState<PaymentItem | null>(null);
+  const [isStockOutModalOpen, setIsStockOutModalOpen] = useState(false);
 
   const handleCardClick = (payment: PaymentItem) => {
     if (payment.contract_id) {
       setSelectedContractId(payment.contract_id);
       setIsModalOpen(true);
     }
+  };
+
+  const handleStockOutClick = (payment: PaymentItem) => {
+    setSelectedStockOut(payment);
+    setIsStockOutModalOpen(true);
   };
 
   // Separate payments by type
@@ -261,7 +280,8 @@ export const PaymentDetailsDrawer: React.FC<PaymentDetailsDrawerProps> = ({
                     stockOutPayments.map((payment) => (
                       <div
                         key={payment.id}
-                        className="rounded-lg border border-orange-500/30 bg-card p-4 hover:shadow-md hover:border-orange-500/50 transition-all"
+                        className="rounded-lg border border-orange-500/30 bg-card p-4 hover:shadow-md hover:border-orange-500/50 transition-all cursor-pointer group"
+                        onClick={() => handleStockOutClick(payment)}
                       >
                         {/* Header */}
                         <div className="flex items-center justify-between mb-3">
@@ -273,12 +293,17 @@ export const PaymentDetailsDrawer: React.FC<PaymentDetailsDrawerProps> = ({
                               Chiqim sotuv
                             </span>
                           </div>
-                          <Badge 
-                            variant="outline"
-                            className="text-orange-600 border-orange-500/50 bg-orange-500/10"
-                          >
-                            Naqd sotuv
-                          </Badge>
+                          <div className="flex items-center gap-2">
+                            <Badge 
+                              variant="outline"
+                              className="text-orange-600 border-orange-500/50 bg-orange-500/10"
+                            >
+                              Naqd sotuv
+                            </Badge>
+                            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-muted opacity-0 group-hover:opacity-100 transition-opacity">
+                              <Eye className="h-4 w-4 text-muted-foreground" />
+                            </div>
+                          </div>
                         </div>
 
                         {/* Products with prices */}
@@ -323,11 +348,14 @@ export const PaymentDetailsDrawer: React.FC<PaymentDetailsDrawerProps> = ({
                             <Calendar className="h-3 w-3" />
                             {format(new Date(payment.created_at), 'dd.MM.yyyy HH:mm')}
                           </div>
-                          <div className="text-right">
-                            <p className="text-xs text-muted-foreground">Sotuv summasi</p>
-                            <span className="font-bold text-orange-600">
-                              {formatPrice(payment.amount)}
-                            </span>
+                          <div className="flex items-center gap-2">
+                            <div className="text-right">
+                              <p className="text-xs text-muted-foreground">Sotuv summasi</p>
+                              <span className="font-bold text-orange-600">
+                                {formatPrice(payment.amount)}
+                              </span>
+                            </div>
+                            <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                           </div>
                         </div>
                       </div>
@@ -344,6 +372,18 @@ export const PaymentDetailsDrawer: React.FC<PaymentDetailsDrawerProps> = ({
         open={isModalOpen}
         onOpenChange={setIsModalOpen}
         contractId={selectedContractId}
+      />
+
+      <StockOutDetailModal
+        open={isStockOutModalOpen}
+        onOpenChange={setIsStockOutModalOpen}
+        stockOut={selectedStockOut ? {
+          id: selectedStockOut.id,
+          products: selectedStockOut.products,
+          amount: selectedStockOut.amount,
+          created_at: selectedStockOut.created_at,
+          stock_out_details: selectedStockOut.stock_out_details,
+        } : null}
       />
     </>
   );
