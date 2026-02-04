@@ -30,7 +30,7 @@ import {
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { Search, Plus, Eye, FileText, Calendar, DollarSign, Ban, Package } from 'lucide-react';
+import { Search, Plus, Eye, FileText, Calendar, DollarSign, Ban, Package, Trash2 } from 'lucide-react';
 import { format, addMonths } from 'date-fns';
 import ContractCancellationDialog from '@/components/admin/ContractCancellationDialog';
 
@@ -86,6 +86,8 @@ const NasiyaContracts = () => {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [contractToCancel, setContractToCancel] = useState<Contract | null>(null);
   const [isCancellationDialogOpen, setIsCancellationDialogOpen] = useState(false);
+  const [contractToDelete, setContractToDelete] = useState<Contract | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   const [newContract, setNewContract] = useState({
     customer_id: '',
@@ -242,6 +244,43 @@ const NasiyaContracts = () => {
         initial_payment: '0',
         duration_months: '3',
       });
+    },
+    onError: (error: any) => {
+      toast.error('Xatolik: ' + error.message);
+    },
+  });
+
+  // Delete contract mutation
+  const deleteContractMutation = useMutation({
+    mutationFn: async (contractId: string) => {
+      // Delete payment schedule first (foreign key constraint)
+      const { error: scheduleError } = await supabase
+        .from('payment_schedule')
+        .delete()
+        .eq('contract_id', contractId);
+      if (scheduleError) throw scheduleError;
+
+      // Delete payments
+      const { error: paymentsError } = await supabase
+        .from('nasiya_payments')
+        .delete()
+        .eq('contract_id', contractId);
+      if (paymentsError) throw paymentsError;
+
+      // Delete contract
+      const { error } = await supabase
+        .from('nasiya_contracts')
+        .delete()
+        .eq('id', contractId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['nasiya-contracts'] });
+      queryClient.invalidateQueries({ queryKey: ['nasiya-customers'] });
+      queryClient.invalidateQueries({ queryKey: ['unified-dashboard'] });
+      toast.success('Shartnoma muvaffaqiyatli o\'chirildi');
+      setIsDeleteDialogOpen(false);
+      setContractToDelete(null);
     },
     onError: (error: any) => {
       toast.error('Xatolik: ' + error.message);
@@ -464,6 +503,18 @@ const NasiyaContracts = () => {
                             <Ban className="h-4 w-4" />
                           </Button>
                         )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                          onClick={() => {
+                            setContractToDelete(contract);
+                            setIsDeleteDialogOpen(true);
+                          }}
+                          title="Shartnomani o'chirish"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -723,6 +774,40 @@ const NasiyaContracts = () => {
           queryClient.invalidateQueries({ queryKey: ['nasiya-customers'] });
         }}
       />
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-destructive flex items-center gap-2">
+              <Trash2 className="h-5 w-5" />
+              Shartnomani o'chirish
+            </DialogTitle>
+            <DialogDescription>
+              Haqiqatan ham <strong>{contractToDelete?.contract_number}</strong> raqamli shartnomani o'chirmoqchimisiz? 
+              Bu amal qaytarilmaydi va barcha bog'liq to'lovlar ham o'chiriladi.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsDeleteDialogOpen(false);
+                setContractToDelete(null);
+              }}
+            >
+              Bekor qilish
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => contractToDelete && deleteContractMutation.mutate(contractToDelete.id)}
+              disabled={deleteContractMutation.isPending}
+            >
+              {deleteContractMutation.isPending ? 'O\'chirilmoqda...' : 'O\'chirish'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
