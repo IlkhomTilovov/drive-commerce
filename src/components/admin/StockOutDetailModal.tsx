@@ -4,11 +4,13 @@ import {
   ArrowUpFromLine, 
   Package, 
   Calendar, 
-  DollarSign, 
   FileText, 
   Tag,
   Layers,
-  MessageSquare
+  MessageSquare,
+  Hash,
+  Sparkles,
+  TrendingUp
 } from 'lucide-react';
 import {
   Dialog,
@@ -18,7 +20,7 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { formatPrice } from '@/hooks/useUnifiedDashboard';
+import { formatPrice } from '@/lib/utils';
 
 interface ProductInfo {
   name: string;
@@ -59,51 +61,74 @@ export const StockOutDetailModal: React.FC<StockOutDetailModalProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-orange-600">
-            <ArrowUpFromLine className="h-5 w-5" />
-            Chiqim tafsiloti
-          </DialogTitle>
-        </DialogHeader>
+      <DialogContent className="sm:max-w-md p-0 overflow-hidden border-0 shadow-2xl">
+        {/* Header with gradient background */}
+        <div className="relative bg-gradient-to-br from-orange-500 via-orange-400 to-amber-400 p-6 text-white">
+          <div className="absolute inset-0 opacity-50" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='30' height='30' viewBox='0 0 30 30' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='2' cy='2' r='1' fill='white' fill-opacity='0.1'/%3E%3C/svg%3E\")" }} />
+          
+          <DialogHeader className="relative z-10">
+            <div className="flex items-center justify-between">
+              <DialogTitle className="flex items-center gap-3 text-white text-xl font-bold">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm shadow-lg">
+                  <ArrowUpFromLine className="h-6 w-6" />
+                </div>
+                <div>
+                  <span className="block">Chiqim tafsiloti</span>
+                  <span className="text-sm font-normal text-white/80">Sotuv ma'lumotlari</span>
+                </div>
+              </DialogTitle>
+            </div>
+          </DialogHeader>
 
-        <div className="space-y-4">
           {/* Status Badge */}
-          <div className="flex justify-center">
-            <Badge className="bg-orange-500/10 text-orange-600 border-orange-500/50 gap-1 px-4 py-2">
-              <DollarSign className="h-4 w-4" />
+          <div className="relative z-10 mt-4 flex items-center gap-2">
+            <Badge className="bg-white/20 text-white border-white/30 backdrop-blur-sm gap-1.5 px-4 py-1.5 text-sm font-medium hover:bg-white/30 transition-colors">
+              <Sparkles className="h-4 w-4" />
               Naqd sotuv
             </Badge>
+            <Badge variant="outline" className="bg-white/10 text-white border-white/20 backdrop-blur-sm gap-1.5 px-3 py-1.5 text-sm">
+              <TrendingUp className="h-3.5 w-3.5" />
+              Muvaffaqiyatli
+            </Badge>
           </div>
+        </div>
 
+        <div className="p-6 space-y-5 bg-gradient-to-b from-background to-muted/30">
           {/* Product Info Card */}
-          <div className="rounded-lg border bg-muted/50 p-4 space-y-3">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-500/20">
-                <Package className="h-5 w-5 text-orange-600" />
+          <div className="group relative rounded-2xl border bg-card p-5 shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-br from-orange-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+            
+            <div className="relative flex items-start gap-4">
+              <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-orange-100 to-orange-50 dark:from-orange-900/30 dark:to-orange-800/20 shadow-sm">
+                <Package className="h-7 w-7 text-orange-600 dark:text-orange-400" />
               </div>
-              <div className="flex-1">
-                <p className="font-semibold text-lg">{product?.name}</p>
+              <div className="flex-1 min-w-0">
+                <p className="font-bold text-lg text-foreground leading-tight line-clamp-2">
+                  {product?.name}
+                </p>
                 {details?.product_sku && (
-                  <p className="text-sm text-muted-foreground font-mono">
-                    SKU: {details.product_sku}
-                  </p>
+                  <div className="flex items-center gap-1.5 mt-2">
+                    <Hash className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span className="text-sm text-muted-foreground font-mono bg-muted/50 px-2 py-0.5 rounded">
+                      {details.product_sku}
+                    </span>
+                  </div>
                 )}
               </div>
             </div>
 
-            {/* Brand & Category */}
+            {/* Brand & Category Tags */}
             {(details?.brand_name || details?.category_name) && (
-              <div className="flex flex-wrap gap-2">
+              <div className="relative flex flex-wrap gap-2 mt-4 pt-4 border-t border-border/50">
                 {details?.brand_name && (
-                  <Badge variant="outline" className="gap-1">
-                    <Tag className="h-3 w-3" />
+                  <Badge variant="secondary" className="gap-1.5 px-3 py-1 bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border-0">
+                    <Tag className="h-3.5 w-3.5" />
                     {details.brand_name}
                   </Badge>
                 )}
                 {details?.category_name && (
-                  <Badge variant="outline" className="gap-1">
-                    <Layers className="h-3 w-3" />
+                  <Badge variant="secondary" className="gap-1.5 px-3 py-1 bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 border-0">
+                    <Layers className="h-3.5 w-3.5" />
                     {details.category_name}
                   </Badge>
                 )}
@@ -111,53 +136,79 @@ export const StockOutDetailModal: React.FC<StockOutDetailModalProps> = ({
             )}
           </div>
 
-          <Separator />
-
-          {/* Quantity and Price Details */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="rounded-lg border p-3 text-center">
-              <p className="text-xs text-muted-foreground mb-1">Miqdor</p>
-              <p className="text-2xl font-bold text-orange-600">{product?.quantity}</p>
-              <p className="text-xs text-muted-foreground">dona</p>
+          {/* Quantity and Price Grid */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="group relative rounded-xl border bg-card p-4 text-center shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <p className="relative text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">Miqdor</p>
+              <p className="relative text-3xl font-bold bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
+                {product?.quantity}
+              </p>
+              <p className="relative text-xs text-muted-foreground mt-1">dona</p>
             </div>
-            <div className="rounded-lg border p-3 text-center">
-              <p className="text-xs text-muted-foreground mb-1">Narxi</p>
-              <p className="text-lg font-bold">{formatPrice(product?.price || 0)}</p>
-              <p className="text-xs text-muted-foreground">birlik</p>
+            <div className="group relative rounded-xl border bg-card p-4 text-center shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+              <p className="relative text-xs font-medium text-muted-foreground uppercase tracking-wider mb-1">Narxi</p>
+              <p className="relative text-xl font-bold text-foreground">
+                {formatPrice(product?.price || 0)}
+              </p>
+              <p className="relative text-xs text-muted-foreground mt-1">birlik</p>
             </div>
           </div>
 
-          {/* Total Amount */}
-          <div className="rounded-lg bg-orange-500/10 border border-orange-500/30 p-4 text-center">
-            <p className="text-sm text-muted-foreground mb-1">Jami summa</p>
-            <p className="text-3xl font-bold text-orange-600">
-              {formatPrice(stockOut.amount)}
-            </p>
-          </div>
-
-          {/* Date */}
-          <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-            <Calendar className="h-4 w-4" />
-            <span>Chiqim sanasi: {format(new Date(stockOut.created_at), 'dd.MM.yyyy HH:mm')}</span>
-          </div>
-
-          {/* Document Number */}
-          {details?.document_number && (
-            <div className="flex items-center gap-2 text-sm bg-muted/50 rounded-lg p-3">
-              <FileText className="h-4 w-4 text-muted-foreground" />
-              <span className="text-muted-foreground">Hujjat raqami:</span>
-              <span className="font-mono font-medium">{details.document_number}</span>
+          {/* Total Amount - Hero Section */}
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-r from-orange-500 via-orange-400 to-amber-400" />
+            <div className="absolute inset-0" style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='20' height='20' viewBox='0 0 20 20' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='2' cy='2' r='1' fill='white' fill-opacity='0.1'/%3E%3C/svg%3E\")" }} />
+            <div className="relative p-6 text-center text-white">
+              <p className="text-sm font-medium text-white/80 uppercase tracking-wider mb-2">
+                Jami summa
+              </p>
+              <p className="text-4xl font-bold tracking-tight">
+                {formatPrice(stockOut.amount)}
+              </p>
             </div>
-          )}
+          </div>
 
-          {/* Comment */}
-          {details?.comment && (
-            <div className="flex items-start gap-2 text-sm bg-muted/50 rounded-lg p-3">
-              <MessageSquare className="h-4 w-4 text-muted-foreground mt-0.5" />
-              <div>
-                <span className="text-muted-foreground">Izoh: </span>
-                <span>{details.comment}</span>
-              </div>
+          {/* Date Info */}
+          <div className="flex items-center justify-center gap-2.5 py-2 text-sm">
+            <div className="flex items-center gap-2 text-muted-foreground bg-muted/50 px-4 py-2 rounded-full">
+              <Calendar className="h-4 w-4 text-orange-500" />
+              <span>Chiqim sanasi:</span>
+              <span className="font-semibold text-foreground">
+                {format(new Date(stockOut.created_at), 'dd.MM.yyyy HH:mm')}
+              </span>
+            </div>
+          </div>
+
+          {/* Additional Info */}
+          {(details?.document_number || details?.comment) && (
+            <div className="space-y-3">
+              <Separator className="bg-border/50" />
+              
+              {details?.document_number && (
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/30 border border-border/50">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
+                    <FileText className="h-4.5 w-4.5 text-slate-600 dark:text-slate-400" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Hujjat raqami</p>
+                    <p className="font-mono font-semibold text-foreground">{details.document_number}</p>
+                  </div>
+                </div>
+              )}
+
+              {details?.comment && (
+                <div className="flex items-start gap-3 p-3 rounded-xl bg-amber-50/50 dark:bg-amber-900/10 border border-amber-200/50 dark:border-amber-800/30">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/30">
+                    <MessageSquare className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-xs text-amber-700/70 dark:text-amber-400/70 mb-0.5">Izoh</p>
+                    <p className="text-sm text-amber-900 dark:text-amber-200">{details.comment}</p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
