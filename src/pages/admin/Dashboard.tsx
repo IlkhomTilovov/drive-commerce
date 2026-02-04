@@ -61,7 +61,10 @@ import {
 } from 'recharts';
 import { format, startOfMonth } from 'date-fns';
 import { useUnifiedDashboard, formatPrice, formatShortPrice, DateRange } from '@/hooks/useUnifiedDashboard';
+import { usePaymentDetails, useDebtDetails } from '@/hooks/usePaymentDebtDetails';
 import { DateRangeFilter, DateRangePreset, getDateRangeFromPreset } from '@/components/admin/DateRangeFilter';
+import { PaymentDetailsDrawer } from '@/components/admin/PaymentDetailsDrawer';
+import { DebtDetailsDrawer } from '@/components/admin/DebtDetailsDrawer';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
 
@@ -107,12 +110,20 @@ const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const [selectedMovement, setSelectedMovement] = useState<StockMovement | null>(null);
   
+  // Payment/Debt drawer states
+  const [paymentDrawerOpen, setPaymentDrawerOpen] = useState(false);
+  const [debtDrawerOpen, setDebtDrawerOpen] = useState(false);
+  
   // Date range state - default to last 30 days
   const [datePreset, setDatePreset] = useState<DateRangePreset>('last30days');
   const [dateRange, setDateRange] = useState<DateRange>(getDateRangeFromPreset('last30days'));
 
   // Use unified dashboard data with date range
   const { data: dashboardData, isLoading: dataLoading } = useUnifiedDashboard(dateRange);
+  
+  // Payment and debt details (lazy loaded when drawer opens)
+  const { data: paymentDetails, isLoading: paymentLoading } = usePaymentDetails(dateRange, paymentDrawerOpen);
+  const { data: debtDetails, isLoading: debtLoading } = useDebtDetails(debtDrawerOpen);
 
   // Recent stock movements (separate query for detail modal)
   const { data: recentMovements } = useQuery({
@@ -321,24 +332,30 @@ const Dashboard: React.FC = () => {
     },
   ];
 
-  // Payment status cards
+  // Payment status cards - now clickable with drawer support
   const paymentStatusCards = [
     {
       title: "To'langan",
       value: formatShortPrice(dashboardData?.sales?.paidAmount || 0),
+      rawValue: dashboardData?.sales?.paidAmount || 0,
       icon: BadgeCheck,
       color: 'text-success',
       bgColor: 'bg-success/10',
       borderColor: 'border-success/30',
+      onClick: () => setPaymentDrawerOpen(true),
+      clickable: true,
     },
     {
       title: 'Qarzdorlik',
       value: formatShortPrice(dashboardData?.sales?.remainingDebt || 0),
+      rawValue: dashboardData?.sales?.remainingDebt || 0,
       icon: Wallet,
       color: (dashboardData?.sales?.remainingDebt || 0) > 0 ? 'text-destructive' : 'text-success',
       bgColor: (dashboardData?.sales?.remainingDebt || 0) > 0 ? 'bg-destructive/10' : 'bg-success/10',
       borderColor: (dashboardData?.sales?.remainingDebt || 0) > 0 ? 'border-destructive/30' : 'border-success/30',
       badge: (dashboardData?.sales?.remainingDebt || 0) === 0 ? 'Qarz yo\'q' : undefined,
+      onClick: () => setDebtDrawerOpen(true),
+      clickable: true,
     },
   ];
 
@@ -571,15 +588,16 @@ const Dashboard: React.FC = () => {
 
         {/* Payment Status Summary */}
         <div className="grid gap-4 lg:grid-cols-2">
-          {/* Payment Status Cards */}
+          {/* Payment Status Cards - Clickable with drawers */}
           <div className="grid gap-4 sm:grid-cols-2">
             {paymentStatusCards.map((stat) => (
               <Card 
                 key={stat.title} 
                 className={cn(
-                  "transition-all border-2",
+                  "transition-all border-2 cursor-pointer hover:shadow-md hover:scale-[1.02]",
                   stat.borderColor
                 )}
+                onClick={stat.onClick}
               >
                 <CardContent className="flex items-center gap-4 p-5">
                   <div className={cn("flex h-12 w-12 items-center justify-center rounded-xl", stat.bgColor)}>
@@ -598,6 +616,7 @@ const Dashboard: React.FC = () => {
                       </Badge>
                     )}
                   </div>
+                  <ChevronRight className="h-5 w-5 text-muted-foreground/50" />
                 </CardContent>
               </Card>
             ))}
@@ -1163,6 +1182,24 @@ const Dashboard: React.FC = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Payment Details Drawer */}
+      <PaymentDetailsDrawer
+        open={paymentDrawerOpen}
+        onOpenChange={setPaymentDrawerOpen}
+        payments={paymentDetails || []}
+        totalAmount={dashboardData?.sales?.paidAmount || 0}
+        isLoading={paymentLoading}
+      />
+
+      {/* Debt Details Drawer */}
+      <DebtDetailsDrawer
+        open={debtDrawerOpen}
+        onOpenChange={setDebtDrawerOpen}
+        debts={debtDetails || []}
+        totalDebt={dashboardData?.sales?.remainingDebt || 0}
+        isLoading={debtLoading}
+      />
     </>
   );
 };
