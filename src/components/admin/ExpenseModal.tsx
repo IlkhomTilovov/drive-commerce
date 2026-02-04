@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { CalendarIcon, Receipt, Loader2, Truck, Package, AlertCircle } from 'lucide-react';
+import { CalendarIcon, Receipt, Loader2, Truck, Package, AlertCircle, Eye } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -33,6 +33,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { formatPrice } from '@/lib/utils';
+import { SupplierDebtDetailModal } from './SupplierDebtDetailModal';
 
 type ExpenseType = 'rent' | 'salary' | 'transport' | 'advertising' | 'utilities' | 'tax' | 'delivery' | 'office_expenses' | 'supplier_debt' | 'other';
 type PaymentMethodType = 'cash' | 'card' | 'bank';
@@ -83,6 +84,8 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
   const [description, setDescription] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('cash');
   const [selectedDebtId, setSelectedDebtId] = useState<string | null>(null);
+  const [viewingDebt, setViewingDebt] = useState<SupplierDebt | null>(null);
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
 
   // Fetch supplier debts
   const { data: supplierDebts = [], isLoading: isLoadingDebts } = useQuery({
@@ -350,6 +353,20 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
                               <span className="text-muted-foreground">/ {formatPrice(debt.total_amount)}</span>
                             </div>
                           </div>
+
+                          {/* View Button */}
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setViewingDebt(debt);
+                              setIsViewModalOpen(true);
+                            }}
+                            className="mt-3 w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-gradient-to-r from-orange-500 to-amber-500 text-white font-medium text-xs shadow-sm hover:shadow-md hover:opacity-90 active:scale-[0.98] transition-all duration-200"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            Ko'rish
+                          </button>
                         </div>
                       );
                     })}
@@ -469,6 +486,13 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
           </div>
         </form>
       </DialogContent>
+
+      {/* Supplier Debt Detail Modal */}
+      <SupplierDebtDetailModal
+        open={isViewModalOpen}
+        onOpenChange={setIsViewModalOpen}
+        debt={viewingDebt}
+      />
     </Dialog>
   );
 };
