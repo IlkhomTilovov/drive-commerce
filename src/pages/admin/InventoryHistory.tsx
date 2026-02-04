@@ -688,7 +688,9 @@ const InventoryHistory: React.FC = () => {
               {/* Movement Details Grid */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Sana va vaqt</Label>
+                  <Label className="text-xs text-muted-foreground">
+                    {selectedMovement.movement_type === 'in' ? 'Kirim sanasi' : 'Chiqim sanasi'}
+                  </Label>
                   <p className="font-medium">
                     {format(new Date(selectedMovement.stock_date || selectedMovement.created_at), 'dd.MM.yyyy HH:mm')}
                   </p>
@@ -727,6 +729,18 @@ const InventoryHistory: React.FC = () => {
                   <div className="space-y-1">
                     <Label className="text-xs text-muted-foreground">Yetkazib beruvchi</Label>
                     <p className="font-medium">{selectedMovement.supplier}</p>
+                  </div>
+                )}
+
+                {/* Document Number - Show for both IN and OUT */}
+                {selectedMovement.document_number && (
+                  <div className="space-y-1 col-span-2">
+                    <Label className="text-xs text-muted-foreground">
+                      {selectedMovement.movement_type === 'in' ? 'Hujjat / Faktura raqami' : 'Buyurtma / Hujjat raqami'}
+                    </Label>
+                    <p className="font-mono font-medium rounded-md border bg-muted/30 p-2">
+                      {selectedMovement.document_number}
+                    </p>
                   </div>
                 )}
               </div>
@@ -777,15 +791,6 @@ const InventoryHistory: React.FC = () => {
                 </div>
               )}
 
-              {/* Document Info */}
-              {selectedMovement.document_number && (
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Hujjat / Faktura raqami</Label>
-                  <p className="font-mono font-medium rounded-md border bg-muted/30 p-2">
-                    {selectedMovement.document_number}
-                  </p>
-                </div>
-              )}
 
               {/* Comment */}
               {selectedMovement.comment && (
