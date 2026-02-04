@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { format } from 'date-fns';
-import { BadgeCheck, Calendar, Package, Receipt, User, DollarSign, ChevronRight, Eye } from 'lucide-react';
+import { BadgeCheck, Calendar, Package, Receipt, User, DollarSign, ChevronRight, Eye, ArrowUpFromLine } from 'lucide-react';
 import {
   Sheet,
   SheetContent,
@@ -31,6 +31,7 @@ interface PaymentItem {
   payment_method: string;
   created_at: string;
   status: string;
+  type?: 'nasiya_payment' | 'stock_out';
 }
 
 interface PaymentDetailsDrawerProps {
@@ -108,26 +109,44 @@ export const PaymentDetailsDrawer: React.FC<PaymentDetailsDrawerProps> = ({
                 payments.map((payment) => (
                   <div
                     key={payment.id}
-                    className="rounded-lg border bg-card p-4 hover:shadow-md hover:border-success/50 transition-all cursor-pointer group"
-                    onClick={() => handleCardClick(payment)}
+                    className={`rounded-lg border bg-card p-4 hover:shadow-md transition-all ${
+                      payment.type === 'stock_out' 
+                        ? 'hover:border-orange-500/50 cursor-default' 
+                        : 'hover:border-success/50 cursor-pointer'
+                    } group`}
+                    onClick={() => payment.type !== 'stock_out' && handleCardClick(payment)}
                   >
                     {/* Header */}
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-2">
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-success/20">
-                          <Receipt className="h-4 w-4 text-success" />
+                        <div className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                          payment.type === 'stock_out' ? 'bg-orange-500/20' : 'bg-success/20'
+                        }`}>
+                          {payment.type === 'stock_out' ? (
+                            <ArrowUpFromLine className="h-4 w-4 text-orange-500" />
+                          ) : (
+                            <Receipt className="h-4 w-4 text-success" />
+                          )}
                         </div>
                         <span className="font-mono text-sm font-medium">
-                          #{payment.contract_number}
+                          {payment.type === 'stock_out' ? 'Chiqim' : `#${payment.contract_number}`}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="text-success border-success/50">
-                          {paymentMethodLabels[payment.payment_method] || payment.payment_method}
+                        <Badge 
+                          variant="outline" 
+                          className={payment.type === 'stock_out' 
+                            ? 'text-orange-500 border-orange-500/50' 
+                            : 'text-success border-success/50'
+                          }
+                        >
+                          {payment.type === 'stock_out' ? 'Sotuv' : (paymentMethodLabels[payment.payment_method] || payment.payment_method)}
                         </Badge>
-                        <div className="flex h-7 w-7 items-center justify-center rounded-full bg-muted opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Eye className="h-4 w-4 text-muted-foreground" />
-                        </div>
+                        {payment.type !== 'stock_out' && (
+                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-muted opacity-0 group-hover:opacity-100 transition-opacity">
+                            <Eye className="h-4 w-4 text-muted-foreground" />
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -180,10 +199,12 @@ export const PaymentDetailsDrawer: React.FC<PaymentDetailsDrawerProps> = ({
                         {format(new Date(payment.created_at), 'dd.MM.yyyy HH:mm')}
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-success">
+                        <span className={`font-bold ${payment.type === 'stock_out' ? 'text-orange-500' : 'text-success'}`}>
                           {formatPrice(payment.amount)}
                         </span>
-                        <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                        {payment.type !== 'stock_out' && (
+                          <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                        )}
                       </div>
                     </div>
                   </div>
