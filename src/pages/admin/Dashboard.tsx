@@ -203,7 +203,7 @@ const Dashboard: React.FC = () => {
     return numericValue > 0;
   });
 
-  // Alert Cards - Mixed (some real-time, some date-filtered)
+  // Alert Cards - Mixed (some real-time, some date-filtered) - filter out zero values for date-independent cards
   const alertCards = [
     {
       title: 'Kam qolgan',
@@ -245,7 +245,14 @@ const Dashboard: React.FC = () => {
       borderColor: 'border-destructive/30',
       onClick: () => navigate('/admin/inventory?type=out'),
     },
-  ];
+  ].filter(card => {
+    // Hide date-independent cards (Kam qolgan, Tugagan) if their value is 0
+    if (card.dateIndependent) {
+      const numericValue = typeof card.value === 'number' ? card.value : 0;
+      return numericValue > 0;
+    }
+    return true;
+  });
 
   // Credit summary cards - Date filtered
   const creditCards = [
