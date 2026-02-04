@@ -84,7 +84,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
   const [description, setDescription] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('cash');
   const [selectedDebtId, setSelectedDebtId] = useState<string | null>(null);
-  const [viewingDebt, setViewingDebt] = useState<SupplierDebt | null>(null);
+  const [viewingDebtId, setViewingDebtId] = useState<string | null>(null);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
 
   // Fetch supplier debts
@@ -359,7 +359,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setViewingDebt(debt);
+                              setViewingDebtId(debt.id);
                               setIsViewModalOpen(true);
                             }}
                             className="mt-3 w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-gradient-to-r from-orange-500 to-amber-500 text-white font-medium text-xs shadow-sm hover:shadow-md hover:opacity-90 active:scale-[0.98] transition-all duration-200"
@@ -491,7 +491,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
       <SupplierDebtDetailModal
         open={isViewModalOpen}
         onOpenChange={setIsViewModalOpen}
-        debt={viewingDebt}
+        debtId={viewingDebtId}
       />
     </Dialog>
   );

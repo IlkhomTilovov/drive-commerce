@@ -76,7 +76,7 @@ export const DebtDetailsDrawer: React.FC<DebtDetailsDrawerProps> = ({
 }) => {
   const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedSupplierDebt, setSelectedSupplierDebt] = useState<SupplierDebtItem | null>(null);
+  const [selectedSupplierDebtId, setSelectedSupplierDebtId] = useState<string | null>(null);
   const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
 
   const handleCardClick = (debt: DebtItem) => {
@@ -84,8 +84,8 @@ export const DebtDetailsDrawer: React.FC<DebtDetailsDrawerProps> = ({
     setIsModalOpen(true);
   };
 
-  const handleSupplierCardClick = (debt: SupplierDebtItem) => {
-    setSelectedSupplierDebt(debt);
+  const handleSupplierCardClick = (debtId: string) => {
+    setSelectedSupplierDebtId(debtId);
     setIsSupplierModalOpen(true);
   };
 
@@ -363,7 +363,7 @@ export const DebtDetailsDrawer: React.FC<DebtDetailsDrawerProps> = ({
 
                             {/* View Button */}
                             <button
-                              onClick={() => handleSupplierCardClick(debt)}
+                              onClick={() => handleSupplierCardClick(debt.id)}
                               className="mt-4 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-white font-medium text-sm shadow-md hover:shadow-lg hover:opacity-90 active:scale-[0.98] transition-all duration-200"
                             >
                               <Eye className="h-4 w-4" />
@@ -390,7 +390,7 @@ export const DebtDetailsDrawer: React.FC<DebtDetailsDrawerProps> = ({
       <SupplierDebtDetailModal
         open={isSupplierModalOpen}
         onOpenChange={setIsSupplierModalOpen}
-        debt={selectedSupplierDebt}
+        debtId={selectedSupplierDebtId}
       />
     </>
   );
