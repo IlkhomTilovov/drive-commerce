@@ -637,7 +637,8 @@ const Dashboard: React.FC = () => {
               <CardContent className="pb-4">
                 {(() => {
                   const paidAmount = dashboardData?.sales?.paidAmount || 0;
-                  const debtAmount = dashboardData?.sales?.remainingDebt || 0;
+                  // Use actual debt from debtDetails instead of dashboardData
+                  const debtAmount = debtDetails?.reduce((sum, d) => sum + d.remaining_debt, 0) || 0;
                   const totalAmount = paidAmount + debtAmount;
                   
                   if (totalAmount === 0) {
