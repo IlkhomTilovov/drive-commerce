@@ -5,6 +5,7 @@ import { startOfDay, endOfDay } from 'date-fns';
 
 export interface PaymentDetail {
   id: string;
+  contract_id?: string;
   contract_number: string;
   customer_name: string;
   product_names: string[];
@@ -44,7 +45,9 @@ export const usePaymentDetails = (dateRange?: DateRange, enabled = false) => {
           payment_method,
           created_at,
           status,
+          contract_id,
           contract:nasiya_contracts(
+            id,
             contract_number,
             order_id,
             customer:customers(full_name, phone)
@@ -75,6 +78,7 @@ export const usePaymentDetails = (dateRange?: DateRange, enabled = false) => {
 
         paymentDetails.push({
           id: payment.id,
+          contract_id: contract?.id || payment.contract_id,
           contract_number: contract?.contract_number || 'N/A',
           customer_name: contract?.customer?.full_name || 'Noma\'lum',
           product_names: productNames,
