@@ -159,7 +159,7 @@ const Dashboard: React.FC = () => {
     return `${format(dateRange.from, 'dd.MM.yyyy')} - ${format(dateRange.to, 'dd.MM.yyyy')}`;
   };
 
-  // KPI Cards - Date Independent (real-time)
+  // KPI Cards - Date Independent (real-time) - filter out zero values
   const kpiCards = [
     {
       title: 'Brendlar',
@@ -198,7 +198,10 @@ const Dashboard: React.FC = () => {
       onClick: () => navigate('/admin/inventory'),
       dateIndependent: true,
     },
-  ];
+  ].filter(card => {
+    const numericValue = typeof card.value === 'number' ? card.value : parseInt(String(card.value), 10);
+    return numericValue > 0;
+  });
 
   // Alert Cards - Mixed (some real-time, some date-filtered)
   const alertCards = [
