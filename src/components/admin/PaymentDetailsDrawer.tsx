@@ -14,12 +14,19 @@ import { Separator } from '@/components/ui/separator';
 import { formatPrice } from '@/hooks/useUnifiedDashboard';
 import { ContractDetailModal } from './ContractDetailModal';
 
+interface ProductInfo {
+  name: string;
+  price: number;
+  quantity: number;
+}
+
 interface PaymentItem {
   id: string;
   contract_id?: string;
   contract_number: string;
   customer_name: string;
   product_names: string[];
+  products: ProductInfo[];
   amount: number;
   payment_method: string;
   created_at: string;
@@ -130,11 +137,29 @@ export const PaymentDetailsDrawer: React.FC<PaymentDetailsDrawerProps> = ({
                       <span className="font-medium">{payment.customer_name}</span>
                     </div>
 
-                    {/* Products */}
+                    {/* Products with prices */}
                     <div className="flex items-start gap-2 text-sm mb-2">
                       <Package className="h-4 w-4 text-muted-foreground mt-0.5" />
-                      <div className="flex-1">
-                        {payment.product_names.length > 0 ? (
+                      <div className="flex-1 space-y-1">
+                        {payment.products && payment.products.length > 0 ? (
+                          payment.products.map((product, idx) => (
+                            <div key={idx} className="flex items-center justify-between bg-muted/50 rounded px-2 py-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-xs">{product.name}</span>
+                                <Badge variant="outline" className="text-xs">
+                                  {product.quantity} dona
+                                </Badge>
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                <span className="text-foreground font-medium">{formatPrice(product.price)}</span>
+                                <span className="mx-1">×</span>
+                                <span>{product.quantity}</span>
+                                <span className="mx-1">=</span>
+                                <span className="text-primary font-semibold">{formatPrice(product.price * product.quantity)}</span>
+                              </div>
+                            </div>
+                          ))
+                        ) : payment.product_names.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
                             {payment.product_names.map((name, idx) => (
                               <Badge key={idx} variant="secondary" className="text-xs">
