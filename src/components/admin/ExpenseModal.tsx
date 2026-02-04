@@ -140,12 +140,39 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
   // Create expense mutation
   const createMutation = useMutation({
     mutationFn: async () => {
+      const parsedAmount = parseFloat(amount);
+
+      // Supplier debt payments must update the stock movement reliably.
+      // This runs via a backend function to avoid permission/RLS issues and prevent mismatched UI.
+      if (expenseType === 'supplier_debt' && selectedDebtId) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        if (!token) throw new Error('Avtorizatsiya topilmadi. Qayta kiring.');
+
+        const { data, error } = await supabase.functions.invoke('pay-supplier-debt', {
+          body: {
+            debtId: selectedDebtId,
+            amount: parsedAmount,
+            expense_date: format(expenseDate, 'yyyy-MM-dd'),
+            description: description.trim(),
+            payment_method: paymentMethod,
+          },
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (error) throw error;
+        if ((data as any)?.error) throw new Error((data as any).error);
+        return;
+      }
+
+      // Normal expenses
       // Map supplier_debt to 'other' for database (since supplier_debt is not in enum)
       const dbExpenseType = expenseType === 'supplier_debt' ? 'other' : expenseType;
-      
       const { error } = await supabase.from('expenses').insert({
         expense_type: dbExpenseType,
-        amount: parseFloat(amount),
+        amount: parsedAmount,
         expense_date: format(expenseDate, 'yyyy-MM-dd'),
         description: description.trim(),
         payment_method: paymentMethod,
@@ -153,27 +180,6 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
         created_by: user?.id,
       });
       if (error) throw error;
-
-      // If paying supplier debt, update the stock movement
-      if (expenseType === 'supplier_debt' && selectedDebtId) {
-        const debt = supplierDebts.find(d => d.id === selectedDebtId);
-        if (debt) {
-          const newPaidAmount = debt.paid_amount + parseFloat(amount);
-          const newRemainingDebt = Math.max(0, debt.total_amount - newPaidAmount);
-          const newPaymentStatus = newRemainingDebt <= 0 ? 'paid' : 'partial';
-
-          const { error: updateError } = await supabase
-            .from('stock_movements')
-            .update({
-              paid_amount: newPaidAmount,
-              remaining_debt: newRemainingDebt,
-              payment_status: newPaymentStatus,
-            })
-            .eq('id', selectedDebtId);
-
-          if (updateError) throw updateError;
-        }
-      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });

@@ -45,9 +45,11 @@ export const SupplierDebtDetailModal: React.FC<SupplierDebtDetailModalProps> = (
           product:products(name_uz)
         `)
         .eq('id', debtId)
-        .single();
+        .maybeSingle();
 
       if (error) throw error;
+
+      if (!data) return null;
       
       return {
         id: data.id,
