@@ -58,11 +58,14 @@ serve(async (req) => {
       throw new Error('Expense not found')
     }
 
-    // Check if this expense is a supplier debt payment (description contains "qarz to'lash")
-    const isSupplierDebtPayment = expense.description?.includes('qarz to\'lash') || 
+    // Check if this expense is a supplier debt payment (expense_type is 'supplier_debt' or description contains "qarz to'lash")
+    const isSupplierDebtPayment = expense.expense_type === 'supplier_debt' ||
+                                   expense.description?.includes('qarz to\'lash') || 
                                    expense.description?.includes('ga qarz')
 
-    if (isSupplierDebtPayment && expense.status === 'confirmed') {
+    // Revert supplier debt for both pending and confirmed payments
+    // because pay-supplier-debt updates stock_movements immediately
+    if (isSupplierDebtPayment) {
       // Find the related stock_movement by parsing the description
       // Format: "Supplier ga qarz to'lash - Product name"
       const descParts = expense.description.split(' - ')
