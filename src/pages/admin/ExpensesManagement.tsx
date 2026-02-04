@@ -79,7 +79,7 @@ interface AdminProfile {
   full_name: string;
 }
 
-const expenseTypeLabels: Record<ExpenseType, string> = {
+const expenseTypeLabels: Record<string, string> = {
   rent: 'Ijara',
   salary: 'Ish haqi',
   transport: 'Transport',
@@ -88,6 +88,7 @@ const expenseTypeLabels: Record<ExpenseType, string> = {
   delivery: 'Yetkazib berish',
   office_expenses: 'Ofis xarajatlari',
   utilities: 'Kommunal',
+  supplier_debt: 'Yetkazuvchi qarzi',
   other: 'Boshqa',
 };
 

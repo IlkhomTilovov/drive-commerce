@@ -24,7 +24,7 @@ type ExpenseType = 'rent' | 'salary' | 'transport' | 'advertising' | 'utilities'
 type PaymentMethodType = 'cash' | 'card' | 'bank';
 type ExpenseStatus = 'pending' | 'confirmed';
 
-const expenseTypeLabels: Record<ExpenseType, string> = {
+const expenseTypeLabels: Record<string, string> = {
   rent: 'Ijara',
   salary: 'Ish haqi',
   transport: 'Transport',
@@ -33,6 +33,7 @@ const expenseTypeLabels: Record<ExpenseType, string> = {
   delivery: 'Yetkazib berish',
   office_expenses: 'Ofis xarajatlari',
   utilities: 'Kommunal',
+  supplier_debt: 'Yetkazuvchi qarzi',
   other: 'Boshqa',
 };
 
