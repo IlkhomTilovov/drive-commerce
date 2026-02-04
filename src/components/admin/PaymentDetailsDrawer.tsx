@@ -1,6 +1,7 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
-import { BadgeCheck, Calendar, CreditCard, Package, Receipt, User, DollarSign } from 'lucide-react';
+import { BadgeCheck, Calendar, CreditCard, Package, Receipt, User, DollarSign, ChevronRight } from 'lucide-react';
 import {
   Sheet,
   SheetContent,
@@ -15,6 +16,7 @@ import { formatPrice } from '@/hooks/useUnifiedDashboard';
 
 interface PaymentItem {
   id: string;
+  contract_id?: string;
   contract_number: string;
   customer_name: string;
   product_names: string[];
@@ -45,6 +47,14 @@ export const PaymentDetailsDrawer: React.FC<PaymentDetailsDrawerProps> = ({
   totalAmount,
   isLoading,
 }) => {
+  const navigate = useNavigate();
+
+  const handleCardClick = (payment: PaymentItem) => {
+    onOpenChange(false);
+    // Navigate to contracts page with this contract highlighted
+    navigate('/admin/nasiya/contracts');
+  };
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full sm:max-w-lg">
@@ -88,7 +98,8 @@ export const PaymentDetailsDrawer: React.FC<PaymentDetailsDrawerProps> = ({
               payments.map((payment) => (
                 <div
                   key={payment.id}
-                  className="rounded-lg border bg-card p-4 hover:shadow-md transition-shadow"
+                  className="rounded-lg border bg-card p-4 hover:shadow-md hover:border-success/50 transition-all cursor-pointer group"
+                  onClick={() => handleCardClick(payment)}
                 >
                   {/* Header */}
                   <div className="flex items-center justify-between mb-3">
@@ -135,9 +146,12 @@ export const PaymentDetailsDrawer: React.FC<PaymentDetailsDrawerProps> = ({
                       <Calendar className="h-3 w-3" />
                       {format(new Date(payment.created_at), 'dd.MM.yyyy HH:mm')}
                     </div>
-                    <span className="font-bold text-success">
-                      {formatPrice(payment.amount)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-success">
+                        {formatPrice(payment.amount)}
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </div>
                   </div>
                 </div>
               ))
