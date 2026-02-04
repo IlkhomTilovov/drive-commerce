@@ -289,64 +289,68 @@ export const DebtDetailsDrawer: React.FC<DebtDetailsDrawerProps> = ({
                       return (
                         <div
                           key={debt.id}
-                          className="rounded-lg border border-orange-500/30 bg-card p-4 hover:shadow-md hover:border-orange-500/50 transition-all"
+                          className="group relative rounded-2xl border-0 bg-gradient-to-br from-card via-card to-muted/20 p-4 shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden"
                         >
-                          {/* Header */}
-                          <div className="flex items-center justify-between mb-3">
-                            <div className="flex items-center gap-2">
-                              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-500/20">
-                                <Truck className="h-4 w-4 text-orange-600" />
-                              </div>
-                              <div>
-                                <span className="font-medium text-sm">
-                                  {debt.supplier || 'Noma\'lum yetkazuvchi'}
-                                </span>
-                                {debt.document_number && (
+                          {/* Decorative gradient border */}
+                          <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-orange-500/20 via-amber-500/20 to-orange-500/20 opacity-0 group-hover:opacity-100 transition-opacity -z-10" />
+                          <div className="absolute inset-[1px] rounded-2xl bg-card" />
+                          
+                          {/* Content */}
+                          <div className="relative">
+                            {/* Header */}
+                            <div className="flex items-center justify-between mb-3">
+                              <div className="flex items-center gap-3">
+                                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-amber-500 shadow-md">
+                                  <Truck className="h-5 w-5 text-white" />
+                                </div>
+                                <div>
+                                  <span className="font-semibold text-foreground">
+                                    {debt.supplier || 'Noma\'lum yetkazuvchi'}
+                                  </span>
                                   <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                                    <FileText className="h-3 w-3" />
-                                    {debt.document_number}
+                                    <Package className="h-3 w-3" />
+                                    {debt.product_name}
                                   </div>
-                                )}
+                                </div>
+                              </div>
+                              <Badge 
+                                variant="outline"
+                                className="bg-orange-500/10 text-orange-600 border-orange-500/30 font-medium"
+                              >
+                                Qarzdor
+                              </Badge>
+                            </div>
+
+                            {/* Progress Section */}
+                            <div className="mb-4">
+                              <div className="flex items-center justify-between text-xs mb-1.5">
+                                <span className="text-muted-foreground font-medium">To'langan</span>
+                                <span className="font-bold text-primary">{paidPercentage.toFixed(0)}%</span>
+                              </div>
+                              <div className="relative h-2.5 rounded-full bg-muted/50 overflow-hidden">
+                                <div 
+                                  className="absolute inset-y-0 left-0 bg-gradient-to-r from-blue-500 to-blue-600 rounded-full transition-all duration-500"
+                                  style={{ width: `${paidPercentage}%` }}
+                                />
+                              </div>
+                              <div className="flex items-center justify-between text-xs mt-1.5">
+                                <span className="font-semibold text-blue-600">{formatPrice(debt.paid_amount)}</span>
+                                <span className="text-muted-foreground">/ {formatPrice(debt.total_amount)}</span>
                               </div>
                             </div>
-                            <Badge 
-                              variant="outline"
-                              className="text-orange-600 border-orange-500/50 bg-orange-500/10"
-                            >
-                              Qarzdor
-                            </Badge>
-                          </div>
 
-                          {/* Product */}
-                          <div className="flex items-center gap-2 text-sm mb-3">
-                            <Package className="h-4 w-4 text-muted-foreground" />
-                            <span className="font-medium">{debt.product_name}</span>
-                          </div>
-
-                          {/* Progress */}
-                          <div className="mb-3">
-                            <div className="flex items-center justify-between text-xs mb-1">
-                              <span className="text-muted-foreground">To'langan</span>
-                              <span className="font-medium">{paidPercentage.toFixed(0)}%</span>
-                            </div>
-                            <Progress value={paidPercentage} className="h-2" />
-                            <div className="flex items-center justify-between text-xs mt-1">
-                              <span className="text-success">{formatPrice(debt.paid_amount)}</span>
-                              <span className="text-muted-foreground">/ {formatPrice(debt.total_amount)}</span>
-                            </div>
-                          </div>
-
-                          {/* Footer */}
-                          <div className="flex items-center justify-between mt-3 pt-3 border-t">
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                              <Calendar className="h-3 w-3" />
-                              Kirim sanasi: {format(new Date(debt.stock_date), 'dd.MM.yyyy')}
-                            </div>
-                            <div className="text-right">
-                              <p className="text-xs text-muted-foreground">Qolgan qarz</p>
-                              <span className="font-bold text-orange-600">
-                                {formatPrice(debt.remaining_debt)}
-                              </span>
+                            {/* Footer */}
+                            <div className="flex items-center justify-between pt-3 border-t border-border/50">
+                              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <Calendar className="h-3.5 w-3.5" />
+                                <span>Kirim sanasi: {format(new Date(debt.stock_date), 'dd.MM.yyyy')}</span>
+                              </div>
+                              <div className="text-right">
+                                <p className="text-xs text-muted-foreground">Qolgan qarz</p>
+                                <span className="text-lg font-bold text-emerald-600">
+                                  {formatPrice(debt.remaining_debt)}
+                                </span>
+                              </div>
                             </div>
                           </div>
                         </div>
