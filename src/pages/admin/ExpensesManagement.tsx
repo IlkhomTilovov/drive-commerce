@@ -203,16 +203,27 @@ const ExpensesManagement: React.FC = () => {
   // Delete expense mutation
   const deleteMutation = useMutation({
     mutationFn: async (expenseId: string) => {
-      const { error } = await supabase
-        .from('expenses')
-        .delete()
-        .eq('id', expenseId);
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        throw new Error('Not authenticated');
+      }
+
+      const { data, error } = await supabase.functions.invoke('delete-expense', {
+        body: { expense_id: expenseId },
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
+      });
+
       if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
       queryClient.invalidateQueries({ queryKey: ['unified-dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['supplier-debts'] });
+      queryClient.invalidateQueries({ queryKey: ['stock-movements'] });
       toast({
         title: 'Muvaffaqiyatli',
         description: 'Rasxod o\'chirildi',
@@ -220,10 +231,10 @@ const ExpensesManagement: React.FC = () => {
       setIsDeleteDialogOpen(false);
       setExpenseToDelete(null);
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: 'Xatolik',
-        description: 'Rasxodni o\'chirishda xatolik yuz berdi',
+        description: error.message || 'Rasxodni o\'chirishda xatolik yuz berdi',
         variant: 'destructive',
       });
     },
