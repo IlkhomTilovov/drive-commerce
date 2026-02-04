@@ -400,7 +400,13 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
       const stockInData = {
         count: stockIn.length,
         quantity: stockIn.reduce((sum, m) => sum + m.quantity, 0),
-        value: stockIn.reduce((sum, m) => sum + (m.total_amount || m.quantity * (m.purchase_price || 0)), 0),
+        value: stockIn.reduce((sum, m) => {
+          // total_amount mavjud va > 0 bo'lsa ishlatamiz, aks holda purchase_price * quantity
+          const amount = m.total_amount && m.total_amount > 0 
+            ? m.total_amount 
+            : (m.purchase_price || 0) * m.quantity;
+          return sum + amount;
+        }, 0),
       };
 
       const stockOutData = {
