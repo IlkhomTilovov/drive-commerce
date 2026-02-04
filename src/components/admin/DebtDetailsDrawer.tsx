@@ -1,6 +1,7 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
-import { AlertCircle, Calendar, CreditCard, Package, User, Wallet, DollarSign, Phone } from 'lucide-react';
+import { AlertCircle, Calendar, CreditCard, Package, User, Wallet, DollarSign, Phone, ChevronRight } from 'lucide-react';
 import {
   Sheet,
   SheetContent,
@@ -42,6 +43,14 @@ export const DebtDetailsDrawer: React.FC<DebtDetailsDrawerProps> = ({
   totalDebt,
   isLoading,
 }) => {
+  const navigate = useNavigate();
+
+  const handleCardClick = (debt: DebtItem) => {
+    onOpenChange(false);
+    // Navigate to contracts page
+    navigate('/admin/nasiya/contracts');
+  };
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full sm:max-w-lg">
@@ -103,7 +112,8 @@ export const DebtDetailsDrawer: React.FC<DebtDetailsDrawerProps> = ({
                 return (
                   <div
                     key={debt.id}
-                    className="rounded-lg border border-destructive/30 bg-card p-4 hover:shadow-md transition-shadow"
+                    className="rounded-lg border border-destructive/30 bg-card p-4 hover:shadow-md hover:border-destructive/50 transition-all cursor-pointer group"
+                    onClick={() => handleCardClick(debt)}
                   >
                     {/* Header */}
                     <div className="flex items-center justify-between mb-3">
@@ -175,11 +185,14 @@ export const DebtDetailsDrawer: React.FC<DebtDetailsDrawerProps> = ({
                           : "To'lov qilinmagan"
                         }
                       </div>
-                      <div className="text-right">
-                        <p className="text-xs text-muted-foreground">Qolgan qarz</p>
-                        <span className="font-bold text-destructive">
-                          {formatPrice(debt.remaining_debt)}
-                        </span>
+                      <div className="flex items-center gap-2">
+                        <div className="text-right">
+                          <p className="text-xs text-muted-foreground">Qolgan qarz</p>
+                          <span className="font-bold text-destructive">
+                            {formatPrice(debt.remaining_debt)}
+                          </span>
+                        </div>
+                        <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                       </div>
                     </div>
                   </div>
