@@ -347,13 +347,14 @@ const Dashboard: React.FC = () => {
     },
     {
       title: 'Qarzdorlik',
-      value: formatShortPrice(dashboardData?.sales?.remainingDebt || 0),
-      rawValue: dashboardData?.sales?.remainingDebt || 0,
+      // NOTE: Use total outstanding debt (all active contracts), not the date-range net debt
+      value: formatShortPrice(dashboardData?.credit?.remainingDebt || 0),
+      rawValue: dashboardData?.credit?.remainingDebt || 0,
       icon: Wallet,
-      color: (dashboardData?.sales?.remainingDebt || 0) > 0 ? 'text-destructive' : 'text-success',
-      bgColor: (dashboardData?.sales?.remainingDebt || 0) > 0 ? 'bg-destructive/10' : 'bg-success/10',
-      borderColor: (dashboardData?.sales?.remainingDebt || 0) > 0 ? 'border-destructive/30' : 'border-success/30',
-      badge: (dashboardData?.sales?.remainingDebt || 0) === 0 ? 'Qarz yo\'q' : undefined,
+      color: (dashboardData?.credit?.remainingDebt || 0) > 0 ? 'text-destructive' : 'text-success',
+      bgColor: (dashboardData?.credit?.remainingDebt || 0) > 0 ? 'bg-destructive/10' : 'bg-success/10',
+      borderColor: (dashboardData?.credit?.remainingDebt || 0) > 0 ? 'border-destructive/30' : 'border-success/30',
+      badge: (dashboardData?.credit?.remainingDebt || 0) === 0 ? 'Qarz yo\'q' : undefined,
       onClick: () => setDebtDrawerOpen(true),
       clickable: true,
     },
@@ -637,8 +638,8 @@ const Dashboard: React.FC = () => {
               <CardContent className="pb-4">
                 {(() => {
                   const paidAmount = dashboardData?.sales?.paidAmount || 0;
-                  // Use actual debt from debtDetails instead of dashboardData
-                  const debtAmount = debtDetails?.reduce((sum, d) => sum + d.remaining_debt, 0) || 0;
+                  // Use total outstanding debt so it works even when the debt drawer isn't opened (lazy-loaded)
+                  const debtAmount = dashboardData?.credit?.remainingDebt || 0;
                   const totalAmount = paidAmount + debtAmount;
                   
                   if (totalAmount === 0) {
@@ -653,13 +654,13 @@ const Dashboard: React.FC = () => {
                     { 
                       name: "To'langan", 
                       value: paidAmount, 
-                      color: '#22c55e',
+                      color: 'hsl(var(--success))',
                       percent: ((paidAmount / totalAmount) * 100).toFixed(0)
                     },
                     { 
                       name: 'Qarzdorlik', 
                       value: debtAmount, 
-                      color: '#f97316',
+                      color: 'hsl(var(--destructive))',
                       percent: ((debtAmount / totalAmount) * 100).toFixed(0)
                     },
                   ].filter(item => item.value > 0);
