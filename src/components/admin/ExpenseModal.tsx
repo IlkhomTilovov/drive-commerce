@@ -178,8 +178,13 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
       queryClient.invalidateQueries({ queryKey: ['supplier-debts'] });
+      queryClient.invalidateQueries({ queryKey: ['supplier-debts-for-expense'] });
       queryClient.invalidateQueries({ queryKey: ['unified-dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['stock-movements'] });
+      // Invalidate specific debt detail modal cache
+      if (selectedDebtId) {
+        queryClient.invalidateQueries({ queryKey: ['supplier-debt-detail', selectedDebtId] });
+      }
       toast({
         title: 'Muvaffaqiyatli',
         description: expenseType === 'supplier_debt' 
