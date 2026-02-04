@@ -233,9 +233,18 @@ const ExpensesManagement: React.FC = () => {
       setExpenseToDelete(null);
     },
     onError: (error: Error) => {
+      console.error('Delete expense error:', error);
+      const errorMessage = error.message || 'Rasxodni o\'chirishda xatolik yuz berdi';
+      // If expense was already deleted, just close dialog and refresh
+      if (errorMessage.includes('not found') || errorMessage.includes('topilmadi')) {
+        queryClient.invalidateQueries({ queryKey: ['expenses'] });
+        setIsDeleteDialogOpen(false);
+        setExpenseToDelete(null);
+        return;
+      }
       toast({
         title: 'Xatolik',
-        description: error.message || 'Rasxodni o\'chirishda xatolik yuz berdi',
+        description: errorMessage,
         variant: 'destructive',
       });
     },
