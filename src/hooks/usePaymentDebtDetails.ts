@@ -1,0 +1,171 @@
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { DateRange } from './useUnifiedDashboard';
+import { startOfDay, endOfDay } from 'date-fns';
+
+export interface PaymentDetail {
+  id: string;
+  contract_number: string;
+  customer_name: string;
+  product_names: string[];
+  amount: number;
+  payment_method: string;
+  created_at: string;
+  status: string;
+}
+
+export interface DebtDetail {
+  id: string;
+  contract_number: string;
+  customer_name: string;
+  customer_phone: string;
+  product_names: string[];
+  total_amount: number;
+  paid_amount: number;
+  remaining_debt: number;
+  last_payment_date: string | null;
+  status: string;
+}
+
+export const usePaymentDetails = (dateRange?: DateRange, enabled = false) => {
+  const today = new Date();
+  const rangeStart = dateRange?.from ? startOfDay(dateRange.from).toISOString() : startOfDay(today).toISOString();
+  const rangeEnd = dateRange?.to ? endOfDay(dateRange.to).toISOString() : endOfDay(today).toISOString();
+
+  return useQuery({
+    queryKey: ['payment-details', rangeStart, rangeEnd],
+    queryFn: async () => {
+      // Get confirmed payments with contract and customer info
+      const { data: payments, error } = await supabase
+        .from('nasiya_payments')
+        .select(`
+          id,
+          amount,
+          payment_method,
+          created_at,
+          status,
+          contract:nasiya_contracts(
+            contract_number,
+            order_id,
+            customer:customers(full_name, phone)
+          )
+        `)
+        .eq('status', 'confirmed')
+        .gte('created_at', rangeStart)
+        .lte('created_at', rangeEnd)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      // Get order items for each contract to get product names
+      const paymentDetails: PaymentDetail[] = [];
+      
+      for (const payment of payments || []) {
+        const contract = payment.contract as any;
+        let productNames: string[] = [];
+
+        if (contract?.order_id) {
+          const { data: orderItems } = await supabase
+            .from('order_items')
+            .select('product_name')
+            .eq('order_id', contract.order_id);
+          
+          productNames = (orderItems || []).map(item => item.product_name);
+        }
+
+        paymentDetails.push({
+          id: payment.id,
+          contract_number: contract?.contract_number || 'N/A',
+          customer_name: contract?.customer?.full_name || 'Noma\'lum',
+          product_names: productNames,
+          amount: Number(payment.amount),
+          payment_method: payment.payment_method,
+          created_at: payment.created_at,
+          status: payment.status,
+        });
+      }
+
+      return paymentDetails;
+    },
+    enabled,
+    staleTime: 30000,
+  });
+};
+
+export const useDebtDetails = (enabled = false) => {
+  return useQuery({
+    queryKey: ['debt-details'],
+    queryFn: async () => {
+      // Get contracts with remaining debt > 0
+      const { data: contracts, error } = await supabase
+        .from('nasiya_contracts')
+        .select(`
+          id,
+          contract_number,
+          total_amount,
+          remaining_amount,
+          status,
+          order_id,
+          customer:customers(id, full_name, phone)
+        `)
+        .gt('remaining_amount', 0)
+        .neq('status', 'cancelled')
+        .order('remaining_amount', { ascending: false });
+
+      if (error) throw error;
+
+      const debtDetails: DebtDetail[] = [];
+
+      for (const contract of contracts || []) {
+        const customer = contract.customer as any;
+        let productNames: string[] = [];
+
+        // Get product names from order
+        if (contract.order_id) {
+          const { data: orderItems } = await supabase
+            .from('order_items')
+            .select('product_name')
+            .eq('order_id', contract.order_id);
+          
+          productNames = (orderItems || []).map(item => item.product_name);
+        }
+
+        // Get last payment date
+        const { data: lastPayment } = await supabase
+          .from('nasiya_payments')
+          .select('created_at')
+          .eq('contract_id', contract.id)
+          .eq('status', 'confirmed')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .single();
+
+        // Calculate paid amount
+        const { data: payments } = await supabase
+          .from('nasiya_payments')
+          .select('amount')
+          .eq('contract_id', contract.id)
+          .eq('status', 'confirmed');
+
+        const paidAmount = (payments || []).reduce((sum, p) => sum + Number(p.amount), 0);
+
+        debtDetails.push({
+          id: contract.id,
+          contract_number: contract.contract_number,
+          customer_name: customer?.full_name || 'Noma\'lum',
+          customer_phone: customer?.phone || '',
+          product_names: productNames,
+          total_amount: Number(contract.total_amount),
+          paid_amount: paidAmount,
+          remaining_debt: Number(contract.remaining_amount),
+          last_payment_date: lastPayment?.created_at || null,
+          status: contract.status,
+        });
+      }
+
+      return debtDetails;
+    },
+    enabled,
+    staleTime: 30000,
+  });
+};
