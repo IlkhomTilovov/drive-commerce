@@ -168,10 +168,8 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
       }
 
       // Normal expenses
-      // Map supplier_debt to 'other' for database (since supplier_debt is not in enum)
-      const dbExpenseType = expenseType === 'supplier_debt' ? 'other' : expenseType;
       const { error } = await supabase.from('expenses').insert({
-        expense_type: dbExpenseType,
+        expense_type: expenseType,
         amount: parsedAmount,
         expense_date: format(expenseDate, 'yyyy-MM-dd'),
         description: description.trim(),
