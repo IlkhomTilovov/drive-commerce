@@ -317,9 +317,11 @@ export const useUnifiedDashboard = (dateRange?: DateRange) => {
       // Calculate total paid from all confirmed payments
       const totalPaidAmount = allPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
       
-      // Calculate remaining debt from non-cancelled contracts
-      const remainingDebt = nonCancelledContracts.reduce((sum, c) => 
-        sum + Number(c.remaining_amount || 0), 0);
+      // Calculate remaining debt from non-cancelled contracts (only positive amounts)
+      const remainingDebt = nonCancelledContracts.reduce((sum, c) => {
+        const amount = Number(c.remaining_amount || 0);
+        return sum + (amount > 0 ? amount : 0);
+      }, 0);
       
       // Collection rate
       const collectionRate = totalContractValue > 0 
