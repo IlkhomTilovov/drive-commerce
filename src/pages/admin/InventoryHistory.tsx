@@ -85,6 +85,9 @@ interface StockMovement {
   quantity: number;
   purchase_price: number | null;
   total_amount: number | null;
+  paid_amount: number | null;
+  remaining_debt: number | null;
+  payment_status: string | null;
   reason: string | null;
   reason_in: string | null;
   supplier: string | null;
@@ -648,7 +651,7 @@ const InventoryHistory: React.FC = () => {
 
       {/* Movement Details Modal */}
       <Dialog open={!!selectedMovement} onOpenChange={() => setSelectedMovement(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {selectedMovement?.movement_type === 'in' ? (
@@ -672,9 +675,13 @@ const InventoryHistory: React.FC = () => {
               <div className="rounded-lg border bg-muted/30 p-4">
                 <h4 className="font-semibold text-lg">{selectedMovement.product?.name_uz}</h4>
                 <p className="font-mono text-sm text-muted-foreground">{selectedMovement.product?.sku}</p>
-                <div className="mt-2 flex gap-2">
-                  <Badge variant="outline">{selectedMovement.product?.brand?.name_uz}</Badge>
-                  <Badge variant="outline">{selectedMovement.product?.category?.name_uz}</Badge>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {selectedMovement.product?.brand?.name_uz && (
+                    <Badge variant="outline">{selectedMovement.product.brand.name_uz}</Badge>
+                  )}
+                  {selectedMovement.product?.category?.name_uz && (
+                    <Badge variant="outline">{selectedMovement.product.category.name_uz}</Badge>
+                  )}
                 </div>
               </div>
 
@@ -697,14 +704,14 @@ const InventoryHistory: React.FC = () => {
                   </p>
                 </div>
 
-                {selectedMovement.purchase_price && (
+                {selectedMovement.purchase_price != null && selectedMovement.purchase_price > 0 && (
                   <div className="space-y-1">
                     <Label className="text-xs text-muted-foreground">Birlik narxi</Label>
                     <p className="font-medium">{formatPrice(selectedMovement.purchase_price, 'uz')}</p>
                   </div>
                 )}
 
-                {selectedMovement.total_amount && (
+                {selectedMovement.total_amount != null && selectedMovement.total_amount > 0 && (
                   <div className="space-y-1">
                     <Label className="text-xs text-muted-foreground">Jami summa</Label>
                     <p className="font-medium text-primary">{formatPrice(selectedMovement.total_amount, 'uz')}</p>
@@ -722,18 +729,68 @@ const InventoryHistory: React.FC = () => {
                     <p className="font-medium">{selectedMovement.supplier}</p>
                   </div>
                 )}
-
-                {selectedMovement.document_number && (
-                  <div className="space-y-1 col-span-2">
-                    <Label className="text-xs text-muted-foreground">Hujjat raqami</Label>
-                    <p className="font-mono font-medium">{selectedMovement.document_number}</p>
-                  </div>
-                )}
               </div>
 
+              {/* Payment Info - Only for Stock IN */}
+              {selectedMovement.movement_type === 'in' && selectedMovement.total_amount != null && selectedMovement.total_amount > 0 && (
+                <div className="rounded-lg border bg-muted/20 p-4 space-y-3">
+                  <h5 className="font-medium text-sm text-muted-foreground flex items-center gap-2">
+                    <FileText className="h-4 w-4" />
+                    To'lov ma'lumotlari
+                  </h5>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">To'langan summa</Label>
+                      <p className="font-medium text-success">
+                        {formatPrice(selectedMovement.paid_amount || 0, 'uz')}
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">Qolgan qarz</Label>
+                      <p className={cn(
+                        "font-medium",
+                        (selectedMovement.remaining_debt || 0) > 0 ? 'text-warning' : 'text-success'
+                      )}>
+                        {formatPrice(selectedMovement.remaining_debt || 0, 'uz')}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pt-2 border-t">
+                    <Badge 
+                      variant="outline" 
+                      className={cn(
+                        "text-xs",
+                        selectedMovement.payment_status === 'paid' 
+                          ? 'bg-success/10 text-success border-success/30' 
+                          : selectedMovement.payment_status === 'partial'
+                          ? 'bg-warning/10 text-warning border-warning/30'
+                          : 'bg-destructive/10 text-destructive border-destructive/30'
+                      )}
+                    >
+                      {selectedMovement.payment_status === 'paid' 
+                        ? "To'liq to'langan" 
+                        : selectedMovement.payment_status === 'partial'
+                        ? "Qisman to'langan"
+                        : "To'lanmagan"}
+                    </Badge>
+                  </div>
+                </div>
+              )}
+
+              {/* Document Info */}
+              {selectedMovement.document_number && (
+                <div className="space-y-1">
+                  <Label className="text-xs text-muted-foreground">Hujjat / Faktura raqami</Label>
+                  <p className="font-mono font-medium rounded-md border bg-muted/30 p-2">
+                    {selectedMovement.document_number}
+                  </p>
+                </div>
+              )}
+
+              {/* Comment */}
               {selectedMovement.comment && (
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Izoh</Label>
+                  <Label className="text-xs text-muted-foreground">Izoh / Qo'shimcha ma'lumot</Label>
                   <p className="rounded-md border bg-muted/30 p-3 text-sm">{selectedMovement.comment}</p>
                 </div>
               )}
