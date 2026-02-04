@@ -1332,6 +1332,8 @@ const Dashboard: React.FC = () => {
         onOpenChange={setDebtDrawerOpen}
         debts={debtDetails || []}
         totalDebt={debtDetails?.reduce((sum, d) => sum + d.remaining_debt, 0) || 0}
+        supplierDebts={dashboardData?.supplierDebts?.debts || []}
+        totalSupplierDebt={dashboardData?.supplierDebts?.totalDebt || 0}
         isLoading={debtLoading}
       />
     </>
