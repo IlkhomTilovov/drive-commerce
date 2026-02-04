@@ -586,82 +586,214 @@ const Dashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Payment Status Summary */}
-        <div className="grid gap-4 lg:grid-cols-2">
-          {/* Payment Status Cards - Clickable with drawers */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            {paymentStatusCards.map((stat) => (
+        {/* Payment Status Summary with Donut Chart */}
+        <div>
+          <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1">
+            <BadgeCheck className="h-3 w-3" /> To'lov holati ({getDateRangeLabel()})
+          </p>
+          <div className="grid gap-4 lg:grid-cols-3">
+            {/* Payment Status Cards with integrated mini chart */}
+            <div className="lg:col-span-2 grid gap-4 sm:grid-cols-2">
+              {paymentStatusCards.map((stat) => (
+                <Card 
+                  key={stat.title} 
+                  className={cn(
+                    "transition-all border-2 cursor-pointer hover:shadow-md hover:scale-[1.02]",
+                    stat.borderColor
+                  )}
+                  onClick={stat.onClick}
+                >
+                  <CardContent className="flex items-center gap-4 p-5">
+                    <div className={cn("flex h-12 w-12 items-center justify-center rounded-xl", stat.bgColor)}>
+                      <stat.icon className={cn("h-6 w-6", stat.color)} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-muted-foreground">{stat.title}</p>
+                      {dataLoading ? (
+                        <Skeleton className="h-8 w-24" />
+                      ) : (
+                        <p className="font-display text-2xl font-bold truncate">{stat.value}</p>
+                      )}
+                      {stat.badge && (
+                        <Badge variant="default" className="mt-1 bg-success hover:bg-success/90">
+                          {stat.badge}
+                        </Badge>
+                      )}
+                    </div>
+                    <ChevronRight className="h-5 w-5 text-muted-foreground/50" />
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+            
+            {/* Payment Distribution Donut Chart */}
+            <Card className="border-2 border-primary/30">
+              <CardHeader className="pb-0 pt-4">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <CircleDollarSign className="h-4 w-4 text-primary" />
+                  To'lov taqsimoti
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pb-4">
+                {(() => {
+                  const paidAmount = dashboardData?.sales?.paidAmount || 0;
+                  const debtAmount = dashboardData?.sales?.remainingDebt || 0;
+                  const totalAmount = paidAmount + debtAmount;
+                  
+                  if (totalAmount === 0) {
+                    return (
+                      <div className="flex h-[160px] items-center justify-center">
+                        <p className="text-muted-foreground text-sm">Ma'lumot yo'q</p>
+                      </div>
+                    );
+                  }
+                  
+                  const paymentDistributionData = [
+                    { 
+                      name: "To'langan", 
+                      value: paidAmount, 
+                      color: '#22c55e',
+                      percent: ((paidAmount / totalAmount) * 100).toFixed(0)
+                    },
+                    { 
+                      name: 'Qarzdorlik', 
+                      value: debtAmount, 
+                      color: '#f97316',
+                      percent: ((debtAmount / totalAmount) * 100).toFixed(0)
+                    },
+                  ].filter(item => item.value > 0);
+                  
+                  return (
+                    <ResponsiveContainer width="100%" height={160}>
+                      <PieChart>
+                        <Pie
+                          data={paymentDistributionData}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={35}
+                          outerRadius={60}
+                          fill="#8884d8"
+                          paddingAngle={3}
+                          dataKey="value"
+                          label={({ name, percent }) => `${name} (${percent}%)`}
+                          labelLine={false}
+                        >
+                          {paymentDistributionData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.color} />
+                          ))}
+                        </Pie>
+                        <Tooltip 
+                          formatter={(value: number) => [formatPrice(value, 'uz'), 'Summa']}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* Sales by Payment Method (Naqd vs Nasiya) */}
+        <div>
+          <p className="text-xs text-muted-foreground uppercase tracking-wide mb-2 flex items-center gap-1">
+            <ShoppingCart className="h-3 w-3" /> Savdo turi bo'yicha taqsimot
+          </p>
+          <div className="grid gap-4 lg:grid-cols-3">
+            {/* Naqd and Nasiya cards */}
+            <div className="lg:col-span-2 grid gap-4 sm:grid-cols-2">
               <Card 
-                key={stat.title} 
-                className={cn(
-                  "transition-all border-2 cursor-pointer hover:shadow-md hover:scale-[1.02]",
-                  stat.borderColor
-                )}
-                onClick={stat.onClick}
+                className="cursor-pointer transition-all hover:shadow-md hover:scale-[1.02] border-2 border-success/30"
+                onClick={() => navigate('/admin/orders?payment=cash')}
               >
                 <CardContent className="flex items-center gap-4 p-5">
-                  <div className={cn("flex h-12 w-12 items-center justify-center rounded-xl", stat.bgColor)}>
-                    <stat.icon className={cn("h-6 w-6", stat.color)} />
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-success/10">
+                    <Banknote className="h-6 w-6 text-success" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm text-muted-foreground">{stat.title}</p>
+                    <p className="text-sm text-muted-foreground">Naqd savdo</p>
                     {dataLoading ? (
                       <Skeleton className="h-8 w-24" />
                     ) : (
-                      <p className="font-display text-2xl font-bold truncate">{stat.value}</p>
+                      <p className="font-display text-2xl font-bold truncate">
+                        {formatShortPrice(dashboardData?.sales?.cashAmount || 0)}
+                      </p>
                     )}
-                    {stat.badge && (
-                      <Badge variant="default" className="mt-1 bg-success hover:bg-success/90">
-                        {stat.badge}
-                      </Badge>
-                    )}
+                    <p className="text-xs text-muted-foreground">
+                      {dashboardData?.sales?.cashOrders || 0} ta buyurtma
+                    </p>
                   </div>
                   <ChevronRight className="h-5 w-5 text-muted-foreground/50" />
                 </CardContent>
               </Card>
-            ))}
+              
+              <Card 
+                className="cursor-pointer transition-all hover:shadow-md hover:scale-[1.02] border-2 border-warning/30"
+                onClick={() => navigate('/admin/orders?payment=nasiya')}
+              >
+                <CardContent className="flex items-center gap-4 p-5">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-warning/10">
+                    <CreditCard className="h-6 w-6 text-warning" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-muted-foreground">Nasiya savdo</p>
+                    {dataLoading ? (
+                      <Skeleton className="h-8 w-24" />
+                    ) : (
+                      <p className="font-display text-2xl font-bold truncate">
+                        {formatShortPrice(dashboardData?.sales?.nasiyaAmount || 0)}
+                      </p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      {dashboardData?.sales?.nasiyaOrders || 0} ta buyurtma
+                    </p>
+                  </div>
+                  <ChevronRight className="h-5 w-5 text-muted-foreground/50" />
+                </CardContent>
+              </Card>
+            </div>
+            
+            {/* Sales Distribution Donut Chart */}
+            <Card className="border-2 border-primary/30">
+              <CardHeader className="pb-0 pt-4">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <CircleDollarSign className="h-4 w-4 text-primary" />
+                  Savdo taqsimoti
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pb-4">
+                {dashboardData?.sales?.salesByPaymentMethod && dashboardData.sales.salesByPaymentMethod.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={160}>
+                    <PieChart>
+                      <Pie
+                        data={dashboardData.sales.salesByPaymentMethod}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={35}
+                        outerRadius={60}
+                        fill="#8884d8"
+                        paddingAngle={3}
+                        dataKey="value"
+                        label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                        labelLine={false}
+                      >
+                        {dashboardData.sales.salesByPaymentMethod.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip 
+                        formatter={(value: number) => [formatPrice(value, 'uz'), 'Summa']}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex h-[160px] items-center justify-center">
+                    <p className="text-muted-foreground text-sm">Ma'lumot yo'q</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </div>
-          
-          {/* Sales by Payment Method Pie Chart */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <CircleDollarSign className="h-5 w-5 text-primary" />
-                Savdo taqsimoti
-              </CardTitle>
-              <CardDescription>Naqd vs Nasiya savdo</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {dashboardData?.sales?.salesByPaymentMethod && dashboardData.sales.salesByPaymentMethod.length > 0 ? (
-                <ResponsiveContainer width="100%" height={180}>
-                  <PieChart>
-                    <Pie
-                      data={dashboardData.sales.salesByPaymentMethod}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={40}
-                      outerRadius={70}
-                      fill="#8884d8"
-                      paddingAngle={5}
-                      dataKey="value"
-                      label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                    >
-                      {dashboardData.sales.salesByPaymentMethod.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip 
-                      formatter={(value: number) => [formatPrice(value, 'uz'), 'Summa']}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex h-[180px] items-center justify-center">
-                  <p className="text-muted-foreground">Ma'lumot yo'q</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </div>
 
         {/* Credit Summary Cards */}
