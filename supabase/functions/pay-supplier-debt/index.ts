@@ -106,9 +106,9 @@ Deno.serve(async (req) => {
 
     if (updateErr) return json(500, { error: 'Failed to update supplier debt' });
 
-    // Record expense (supplier_debt is stored as 'other' in DB enum)
+    // Record expense with supplier_debt type
     const { error: expenseErr } = await serviceClient.from('expenses').insert({
-      expense_type: 'other',
+      expense_type: 'supplier_debt',
       amount,
       expense_date,
       description,
