@@ -981,6 +981,7 @@ export type Database = {
           reason: Database["public"]["Enums"]["stock_out_reason"] | null
           reason_in: Database["public"]["Enums"]["stock_in_reason"] | null
           remaining_debt: number | null
+          selling_price: number | null
           stock_date: string | null
           supplier: string | null
           total_amount: number | null
@@ -1000,6 +1001,7 @@ export type Database = {
           reason?: Database["public"]["Enums"]["stock_out_reason"] | null
           reason_in?: Database["public"]["Enums"]["stock_in_reason"] | null
           remaining_debt?: number | null
+          selling_price?: number | null
           stock_date?: string | null
           supplier?: string | null
           total_amount?: number | null
@@ -1019,6 +1021,7 @@ export type Database = {
           reason?: Database["public"]["Enums"]["stock_out_reason"] | null
           reason_in?: Database["public"]["Enums"]["stock_in_reason"] | null
           remaining_debt?: number | null
+          selling_price?: number | null
           stock_date?: string | null
           supplier?: string | null
           total_amount?: number | null

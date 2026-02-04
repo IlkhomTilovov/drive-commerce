@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { ArrowUpFromLine, Loader2, Search, Package, AlertTriangle, Hash, Calendar, FileText, MessageSquare, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowUpFromLine, Loader2, Search, Package, AlertTriangle, Hash, Calendar, FileText, MessageSquare, ArrowRight, CheckCircle2, DollarSign } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,6 +40,7 @@ const reasons = [
 const StockOut: React.FC = () => {
   const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState('');
+  const [sellingPrice, setSellingPrice] = useState('');
   const [reason, setReason] = useState<string>('');
   const [stockDate, setStockDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [documentNumber, setDocumentNumber] = useState('');
@@ -56,7 +57,7 @@ const StockOut: React.FC = () => {
     queryFn: async () => {
       let query = supabase
         .from('products')
-        .select('id, name_uz, name_ru, name_en, sku, quantity, min_stock_level')
+        .select('id, name_uz, name_ru, name_en, sku, quantity, min_stock_level, selling_price')
         .gt('quantity', 0)
         .order('name_uz')
         .limit(50);
@@ -71,6 +72,16 @@ const StockOut: React.FC = () => {
     },
   });
 
+  // Auto-fill selling price when product is selected
+  React.useEffect(() => {
+    if (productId && products) {
+      const product = products.find(p => p.id === productId);
+      if (product && product.selling_price) {
+        setSellingPrice(product.selling_price.toString());
+      }
+    }
+  }, [productId, products]);
+
   const selectedProduct = products?.find(p => p.id === productId);
   const parsedQuantity = parseInt(quantity) || 0;
   const remainingStock = selectedProduct ? selectedProduct.quantity - parsedQuantity : 0;
@@ -78,12 +89,15 @@ const StockOut: React.FC = () => {
   const isInvalidQuantity = parsedQuantity > (selectedProduct?.quantity || 0);
   const selectedReason = reasons.find(r => r.value === reason);
 
+  const parsedSellingPrice = parseFloat(sellingPrice) || 0;
+
   const stockOutMutation = useMutation({
     mutationFn: async () => {
       const insertData = {
         product_id: productId,
         movement_type: 'out' as const,
         quantity: parsedQuantity,
+        selling_price: parsedSellingPrice,
         reason: reason as 'sale' | 'damaged' | 'transfer' | 'other',
         stock_date: stockDate,
         document_number: documentNumber || null,
@@ -113,6 +127,7 @@ const StockOut: React.FC = () => {
   const resetForm = () => {
     setProductId('');
     setQuantity('');
+    setSellingPrice('');
     setReason('');
     setStockDate(format(new Date(), 'yyyy-MM-dd'));
     setDocumentNumber('');
@@ -278,6 +293,50 @@ const StockOut: React.FC = () => {
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
+                      <Label htmlFor="sellingPrice">Chiqish narxi (1 dona) *</Label>
+                      <div className="relative">
+                        <DollarSign className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          id="sellingPrice"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={sellingPrice}
+                          onChange={(e) => setSellingPrice(e.target.value)}
+                          placeholder="0"
+                          className="pl-10"
+                          required
+                        />
+                      </div>
+                      {selectedProduct && parsedSellingPrice > 0 && parsedQuantity > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          Jami: {(parsedSellingPrice * parsedQuantity).toLocaleString()} so'm
+                        </p>
+                      )}
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label>Sabab *</Label>
+                      <Select value={reason} onValueChange={setReason}>
+                        <SelectTrigger className={!reason ? 'text-muted-foreground' : ''}>
+                          <SelectValue placeholder="Sababni tanlang" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {reasons.map((r) => (
+                            <SelectItem key={r.value} value={r.value}>
+                              <div className="flex flex-col">
+                                <span>{r.label}</span>
+                                <span className="text-xs text-muted-foreground">{r.description}</span>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
                       <Label htmlFor="stockDate">Chiqim sanasi</Label>
                       <div className="relative">
                         <Calendar className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -373,6 +432,12 @@ const StockOut: React.FC = () => {
                     <p className="text-xs text-muted-foreground uppercase tracking-wide">Joriy zaxira</p>
                     <p className="font-display text-2xl font-bold text-primary">
                       {selectedProduct.quantity} <span className="text-sm font-normal">dona</span>
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Sotish narxi (standart)</p>
+                    <p className="font-medium text-success">
+                      {selectedProduct.selling_price?.toLocaleString() || 0} so'm
                     </p>
                   </div>
                 </CardContent>
@@ -492,6 +557,14 @@ const StockOut: React.FC = () => {
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Miqdor:</span>
                     <span className="font-bold text-destructive">-{parsedQuantity} dona</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Chiqish narxi (1 dona):</span>
+                    <span className="font-medium text-foreground">{parsedSellingPrice.toLocaleString()} so'm</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Jami summa:</span>
+                    <span className="font-bold text-success">{(parsedSellingPrice * parsedQuantity).toLocaleString()} so'm</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Sabab:</span>

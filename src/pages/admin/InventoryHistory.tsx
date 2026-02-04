@@ -84,6 +84,7 @@ interface StockMovement {
   movement_type: 'in' | 'out';
   quantity: number;
   purchase_price: number | null;
+  selling_price: number | null;
   total_amount: number | null;
   paid_amount: number | null;
   remaining_debt: number | null;
@@ -706,17 +707,35 @@ const InventoryHistory: React.FC = () => {
                   </p>
                 </div>
 
-                {selectedMovement.purchase_price != null && selectedMovement.purchase_price > 0 && (
+                {/* Kirim - Purchase Price */}
+                {selectedMovement.movement_type === 'in' && selectedMovement.purchase_price != null && selectedMovement.purchase_price > 0 && (
                   <div className="space-y-1">
-                    <Label className="text-xs text-muted-foreground">Birlik narxi</Label>
+                    <Label className="text-xs text-muted-foreground">Kirim narxi (1 dona)</Label>
                     <p className="font-medium">{formatPrice(selectedMovement.purchase_price, 'uz')}</p>
                   </div>
                 )}
 
-                {selectedMovement.total_amount != null && selectedMovement.total_amount > 0 && (
+                {/* Chiqim - Selling Price */}
+                {selectedMovement.movement_type === 'out' && selectedMovement.selling_price != null && selectedMovement.selling_price > 0 && (
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">Chiqish narxi (1 dona)</Label>
+                    <p className="font-medium text-success">{formatPrice(selectedMovement.selling_price, 'uz')}</p>
+                  </div>
+                )}
+
+                {/* Kirim - Total Amount */}
+                {selectedMovement.movement_type === 'in' && selectedMovement.total_amount != null && selectedMovement.total_amount > 0 && (
                   <div className="space-y-1">
                     <Label className="text-xs text-muted-foreground">Jami summa</Label>
                     <p className="font-medium text-primary">{formatPrice(selectedMovement.total_amount, 'uz')}</p>
+                  </div>
+                )}
+
+                {/* Chiqim - Total Selling Amount */}
+                {selectedMovement.movement_type === 'out' && selectedMovement.selling_price != null && selectedMovement.selling_price > 0 && (
+                  <div className="space-y-1">
+                    <Label className="text-xs text-muted-foreground">Jami summa</Label>
+                    <p className="font-medium text-success">{formatPrice(selectedMovement.selling_price * selectedMovement.quantity, 'uz')}</p>
                   </div>
                 )}
 
