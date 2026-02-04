@@ -93,11 +93,10 @@ const StockIn: React.FC = () => {
         product_id: productId,
         movement_type: 'in' as const,
         quantity: quantityNum,
-        purchase_price: priceNum > 0 ? priceNum : 0,
-        total_amount: totalAmount > 0 ? totalAmount : 0,
-        paid_amount: paidAmountNum > 0 ? paidAmountNum : 0,
-        remaining_debt: remainingDebt > 0 ? remainingDebt : 0,
-        payment_status: remainingDebt > 0 ? 'pending' : 'paid',
+        // `total_amount` is a GENERATED ALWAYS column in DB (quantity * purchase_price)
+        // so we must NOT provide a value for it on insert.
+        purchase_price: priceNum,
+        paid_amount: paidAmountNum || 0,
         supplier: supplier || null,
         document_number: documentNumber || null,
         reason_in: reasonIn || null,
