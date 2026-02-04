@@ -175,93 +175,89 @@ export const DebtDetailsDrawer: React.FC<DebtDetailsDrawerProps> = ({
                       return (
                         <div
                           key={debt.id}
-                          className="rounded-lg border border-destructive/30 bg-card p-4 hover:shadow-md hover:border-destructive/50 transition-all cursor-pointer group"
-                          onClick={() => handleCardClick(debt)}
+                          className="group relative rounded-2xl border-0 bg-gradient-to-br from-card via-card to-muted/20 p-4 shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden"
                         >
-                          {/* Header */}
-                          <div className="flex items-center justify-between mb-3">
-                            <div className="flex items-center gap-2">
-                              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-destructive/20">
-                                <CreditCard className="h-4 w-4 text-destructive" />
+                          {/* Decorative gradient border */}
+                          <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-orange-500/20 via-destructive/20 to-orange-500/20 opacity-0 group-hover:opacity-100 transition-opacity -z-10" />
+                          <div className="absolute inset-[1px] rounded-2xl bg-card" />
+                          
+                          {/* Content */}
+                          <div className="relative">
+                            {/* Header */}
+                            <div className="flex items-center justify-between mb-3">
+                              <div className="flex items-center gap-3">
+                                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 shadow-md">
+                                  <CreditCard className="h-5 w-5 text-white" />
+                                </div>
+                                <div>
+                                  <span className="font-semibold text-foreground">
+                                    {debt.customer_name}
+                                  </span>
+                                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                                    <Package className="h-3 w-3" />
+                                    {debt.product_names.length > 0 
+                                      ? debt.product_names[0] 
+                                      : 'Mahsulot yo\'q'}
+                                  </div>
+                                </div>
                               </div>
-                              <span className="font-mono text-sm font-medium">
-                                #{debt.contract_number}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
                               <Badge 
                                 variant={debt.status === 'overdue' ? 'destructive' : 'outline'}
-                                className={debt.status !== 'overdue' ? 'text-warning border-warning/50' : ''}
+                                className={`${debt.status !== 'overdue' 
+                                  ? 'bg-orange-500/10 text-orange-600 border-orange-500/30' 
+                                  : 'bg-destructive/10'} font-medium`}
                               >
-                                {debt.status === 'overdue' ? "Muddati o'tgan" : 'Faol'}
+                                {debt.status === 'overdue' ? "Muddati o'tgan" : 'Qarzdor'}
                               </Badge>
-                              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-muted opacity-0 group-hover:opacity-100 transition-opacity">
-                                <Eye className="h-4 w-4 text-muted-foreground" />
+                            </div>
+
+                            {/* Progress Section */}
+                            <div className="mb-4">
+                              <div className="flex items-center justify-between text-xs mb-1.5">
+                                <span className="text-muted-foreground font-medium">To'langan</span>
+                                <span className="font-bold text-primary">{paidPercentage.toFixed(0)}%</span>
+                              </div>
+                              <div className="relative h-2.5 rounded-full bg-muted/50 overflow-hidden">
+                                <div 
+                                  className="absolute inset-y-0 left-0 bg-gradient-to-r from-blue-500 to-blue-600 rounded-full transition-all duration-500"
+                                  style={{ width: `${paidPercentage}%` }}
+                                />
+                              </div>
+                              <div className="flex items-center justify-between text-xs mt-1.5">
+                                <span className="font-semibold text-blue-600">{formatPrice(debt.paid_amount)}</span>
+                                <span className="text-muted-foreground">/ {formatPrice(debt.total_amount)}</span>
                               </div>
                             </div>
-                          </div>
 
-                          {/* Customer */}
-                          <div className="flex items-center justify-between mb-2">
-                            <div className="flex items-center gap-2 text-sm">
-                              <User className="h-4 w-4 text-muted-foreground" />
-                              <span className="font-medium">{debt.customer_name}</span>
-                            </div>
-                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                              <Phone className="h-3 w-3" />
-                              {debt.customer_phone}
-                            </div>
-                          </div>
-
-                          {/* Products */}
-                          <div className="flex items-start gap-2 text-sm mb-3">
-                            <Package className="h-4 w-4 text-muted-foreground mt-0.5" />
-                            <div className="flex-1">
-                              {debt.product_names.length > 0 ? (
-                                <div className="flex flex-wrap gap-1">
-                                  {debt.product_names.map((name, idx) => (
-                                    <Badge key={idx} variant="secondary" className="text-xs">
-                                      {name}
-                                    </Badge>
-                                  ))}
-                                </div>
-                              ) : (
-                                <span className="text-muted-foreground">Mahsulot yo'q</span>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Progress */}
-                          <div className="mb-3">
-                            <div className="flex items-center justify-between text-xs mb-1">
-                              <span className="text-muted-foreground">To'langan</span>
-                              <span className="font-medium">{paidPercentage.toFixed(0)}%</span>
-                            </div>
-                            <Progress value={paidPercentage} className="h-2" />
-                            <div className="flex items-center justify-between text-xs mt-1">
-                              <span className="text-success">{formatPrice(debt.paid_amount)}</span>
-                              <span className="text-muted-foreground">/ {formatPrice(debt.total_amount)}</span>
-                            </div>
-                          </div>
-
-                          {/* Remaining Debt */}
-                          <div className="flex items-center justify-between mt-3 pt-3 border-t">
-                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                              <Calendar className="h-3 w-3" />
-                              {debt.last_payment_date 
-                                ? `Oxirgi to'lov: ${format(new Date(debt.last_payment_date), 'dd.MM.yyyy')}`
-                                : "To'lov qilinmagan"
-                              }
-                            </div>
-                            <div className="flex items-center gap-2">
+                            {/* Footer */}
+                            <div className="flex items-center justify-between pt-3 border-t border-border/50">
+                              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <Calendar className="h-3.5 w-3.5" />
+                                <span>
+                                  Kirim sanasi: {debt.last_payment_date 
+                                    ? format(new Date(debt.last_payment_date), 'dd.MM.yyyy')
+                                    : format(new Date(), 'dd.MM.yyyy')}
+                                </span>
+                              </div>
                               <div className="text-right">
                                 <p className="text-xs text-muted-foreground">Qolgan qarz</p>
-                                <span className="font-bold text-destructive">
+                                <span className="text-lg font-bold text-emerald-600">
                                   {formatPrice(debt.remaining_debt)}
                                 </span>
                               </div>
-                              <ChevronRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                             </div>
+
+                            {/* View Button */}
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCardClick(debt);
+                              }}
+                              className="mt-4 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-primary to-primary/80 text-primary-foreground font-medium text-sm shadow-md hover:shadow-lg hover:opacity-90 active:scale-[0.98] transition-all duration-200"
+                            >
+                              <Eye className="h-4 w-4" />
+                              Ko'rish
+                            </button>
                           </div>
                         </div>
                       );
