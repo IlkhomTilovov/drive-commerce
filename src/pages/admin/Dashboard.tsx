@@ -421,6 +421,23 @@ const Dashboard: React.FC = () => {
                 </div>
               </div>
               <div className="flex items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 px-2 text-red-600 hover:text-red-700 hover:bg-red-100 dark:hover:bg-red-900/30"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    // Hide the alert temporarily (could save to localStorage for persistence)
+                    const alertElement = e.currentTarget.closest('.border-red-500\\/50');
+                    if (alertElement) {
+                      (alertElement as HTMLElement).style.display = 'none';
+                    }
+                  }}
+                >
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </Button>
                 <Badge variant="outline" className="bg-red-100 text-red-700 border-red-300 dark:bg-red-950 dark:text-red-300 gap-1">
                   <DollarSign className="h-3 w-3" />
                   Qarzdor
