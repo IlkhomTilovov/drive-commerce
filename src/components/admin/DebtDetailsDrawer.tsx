@@ -29,6 +29,7 @@ import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatPrice } from '@/hooks/useUnifiedDashboard';
 import { ContractDetailModal } from './ContractDetailModal';
+import { SupplierDebtDetailModal } from './SupplierDebtDetailModal';
 
 interface DebtItem {
   id: string;
@@ -75,10 +76,17 @@ export const DebtDetailsDrawer: React.FC<DebtDetailsDrawerProps> = ({
 }) => {
   const [selectedContractId, setSelectedContractId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedSupplierDebt, setSelectedSupplierDebt] = useState<SupplierDebtItem | null>(null);
+  const [isSupplierModalOpen, setIsSupplierModalOpen] = useState(false);
 
   const handleCardClick = (debt: DebtItem) => {
     setSelectedContractId(debt.id);
     setIsModalOpen(true);
+  };
+
+  const handleSupplierCardClick = (debt: SupplierDebtItem) => {
+    setSelectedSupplierDebt(debt);
+    setIsSupplierModalOpen(true);
   };
 
   const grandTotal = totalDebt + totalSupplierDebt;
@@ -352,6 +360,15 @@ export const DebtDetailsDrawer: React.FC<DebtDetailsDrawerProps> = ({
                                 </span>
                               </div>
                             </div>
+
+                            {/* View Button */}
+                            <button
+                              onClick={() => handleSupplierCardClick(debt)}
+                              className="mt-4 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-white font-medium text-sm shadow-md hover:shadow-lg hover:opacity-90 active:scale-[0.98] transition-all duration-200"
+                            >
+                              <Eye className="h-4 w-4" />
+                              Ko'rish
+                            </button>
                           </div>
                         </div>
                       );
@@ -368,6 +385,12 @@ export const DebtDetailsDrawer: React.FC<DebtDetailsDrawerProps> = ({
         open={isModalOpen}
         onOpenChange={setIsModalOpen}
         contractId={selectedContractId}
+      />
+
+      <SupplierDebtDetailModal
+        open={isSupplierModalOpen}
+        onOpenChange={setIsSupplierModalOpen}
+        debt={selectedSupplierDebt}
       />
     </>
   );
