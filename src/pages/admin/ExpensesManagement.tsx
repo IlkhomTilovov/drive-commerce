@@ -12,6 +12,7 @@ import {
   User,
   Search,
   Eye,
+  Trash2,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -40,6 +41,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { ExpenseModal } from '@/components/admin/ExpenseModal';
@@ -112,6 +121,8 @@ const ExpensesManagement: React.FC = () => {
   const [endDate, setEndDate] = useState<Date>(new Date());
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   // Fetch expenses
   const { data: expenses = [], isLoading: expensesLoading } = useQuery({
@@ -184,6 +195,35 @@ const ExpensesManagement: React.FC = () => {
       toast({
         title: 'Xatolik',
         description: 'Rasxodni tasdiqlashda xatolik yuz berdi',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  // Delete expense mutation
+  const deleteMutation = useMutation({
+    mutationFn: async (expenseId: string) => {
+      const { error } = await supabase
+        .from('expenses')
+        .delete()
+        .eq('id', expenseId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['expenses'] });
+      queryClient.invalidateQueries({ queryKey: ['unified-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['supplier-debts'] });
+      toast({
+        title: 'Muvaffaqiyatli',
+        description: 'Rasxod o\'chirildi',
+      });
+      setIsDeleteDialogOpen(false);
+      setExpenseToDelete(null);
+    },
+    onError: () => {
+      toast({
+        title: 'Xatolik',
+        description: 'Rasxodni o\'chirishda xatolik yuz berdi',
         variant: 'destructive',
       });
     },
@@ -446,6 +486,20 @@ const ExpensesManagement: React.FC = () => {
                                 Tasdiqlash
                               </Button>
                             )}
+                            {isSuperAdmin && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="gap-1 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                onClick={() => {
+                                  setExpenseToDelete(expense);
+                                  setIsDeleteDialogOpen(true);
+                                }}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                O'chirish
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -470,6 +524,40 @@ const ExpensesManagement: React.FC = () => {
         onOpenChange={setIsDetailModalOpen}
         expense={selectedExpense}
       />
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-destructive flex items-center gap-2">
+              <Trash2 className="h-5 w-5" />
+              Rasxodni o'chirish
+            </DialogTitle>
+            <DialogDescription>
+              Haqiqatan ham <strong>{expenseToDelete?.description}</strong> rasxodini o'chirmoqchimisiz? 
+              Bu amal qaytarilmaydi.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsDeleteDialogOpen(false);
+                setExpenseToDelete(null);
+              }}
+            >
+              Bekor qilish
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => expenseToDelete && deleteMutation.mutate(expenseToDelete.id)}
+              disabled={deleteMutation.isPending}
+            >
+              {deleteMutation.isPending ? 'O\'chirilmoqda...' : 'O\'chirish'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 };
