@@ -260,7 +260,7 @@ const InventoryHistory: React.FC = () => {
       m.product?.brand?.name_uz || '',
       m.product?.category?.name_uz || '',
       m.movement_type === 'in' ? `+${m.quantity}` : `-${m.quantity}`,
-      m.purchase_price || '-',
+      m.movement_type === 'in' ? (m.purchase_price || '-') : (m.selling_price || '-'),
       m.total_amount || '-',
       getReasonLabel(m),
       m.supplier || '-',
@@ -557,9 +557,9 @@ const InventoryHistory: React.FC = () => {
                             </span>
                           </TableCell>
                           <TableCell className="text-right">
-                            {movement.purchase_price
-                              ? formatPrice(movement.purchase_price, 'uz')
-                              : '-'}
+                            {movement.movement_type === 'in'
+                              ? (movement.purchase_price ? formatPrice(movement.purchase_price, 'uz') : '-')
+                              : (movement.selling_price ? formatPrice(movement.selling_price, 'uz') : '-')}
                           </TableCell>
                           <TableCell>
                             <span className="text-sm">{getReasonLabel(movement)}</span>
