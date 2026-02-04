@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import React, { useState, useEffect } from 'react';
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { CalendarIcon, Receipt, Loader2 } from 'lucide-react';
+import { CalendarIcon, Receipt, Loader2, Truck, Package, AlertCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -28,9 +28,13 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
+import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
+import { formatPrice } from '@/lib/utils';
 
-type ExpenseType = 'rent' | 'salary' | 'transport' | 'advertising' | 'utilities' | 'tax' | 'delivery' | 'office_expenses' | 'other';
+type ExpenseType = 'rent' | 'salary' | 'transport' | 'advertising' | 'utilities' | 'tax' | 'delivery' | 'office_expenses' | 'supplier_debt' | 'other';
 type PaymentMethodType = 'cash' | 'card' | 'bank';
 
 const expenseTypeLabels: Record<ExpenseType, string> = {
@@ -42,6 +46,7 @@ const expenseTypeLabels: Record<ExpenseType, string> = {
   delivery: 'Yetkazib berish',
   office_expenses: 'Ofis xarajatlari',
   utilities: 'Kommunal',
+  supplier_debt: 'Yetkazuvchiga qarz to\'lash',
   other: 'Boshqa',
 };
 
@@ -50,6 +55,16 @@ const paymentMethodLabels: Record<PaymentMethodType, string> = {
   card: 'Karta',
   bank: 'Bank o\'tkazmasi',
 };
+
+interface SupplierDebt {
+  id: string;
+  supplier: string;
+  product_name: string;
+  total_amount: number;
+  paid_amount: number;
+  remaining_debt: number;
+  stock_date: string;
+}
 
 interface ExpenseModalProps {
   open: boolean;
@@ -67,6 +82,47 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
   const [expenseDate, setExpenseDate] = useState<Date>(new Date());
   const [description, setDescription] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('cash');
+  const [selectedDebtId, setSelectedDebtId] = useState<string | null>(null);
+
+  // Fetch supplier debts
+  const { data: supplierDebts = [], isLoading: isLoadingDebts } = useQuery({
+    queryKey: ['supplier-debts-for-expense'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('stock_movements')
+        .select(`
+          id, supplier, total_amount, paid_amount, remaining_debt, stock_date,
+          product:products(name_uz)
+        `)
+        .eq('movement_type', 'in')
+        .gt('remaining_debt', 0)
+        .order('stock_date', { ascending: false });
+
+      if (error) throw error;
+      
+      return (data || []).map(d => ({
+        id: d.id,
+        supplier: d.supplier || "Noma'lum yetkazuvchi",
+        product_name: (d.product as any)?.name_uz || "Noma'lum mahsulot",
+        total_amount: Number(d.total_amount || 0),
+        paid_amount: Number(d.paid_amount || 0),
+        remaining_debt: Number(d.remaining_debt || 0),
+        stock_date: d.stock_date || '',
+      })) as SupplierDebt[];
+    },
+    enabled: open && expenseType === 'supplier_debt',
+  });
+
+  // When debt is selected, update amount and description
+  useEffect(() => {
+    if (selectedDebtId && expenseType === 'supplier_debt') {
+      const debt = supplierDebts.find(d => d.id === selectedDebtId);
+      if (debt) {
+        setAmount(debt.remaining_debt.toString());
+        setDescription(`${debt.supplier} ga qarz to'lash - ${debt.product_name}`);
+      }
+    }
+  }, [selectedDebtId, supplierDebts, expenseType]);
 
   // Reset form
   const resetForm = () => {
@@ -75,13 +131,17 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
     setExpenseDate(new Date());
     setDescription('');
     setPaymentMethod('cash');
+    setSelectedDebtId(null);
   };
 
   // Create expense mutation
   const createMutation = useMutation({
     mutationFn: async () => {
+      // Map supplier_debt to 'other' for database (since supplier_debt is not in enum)
+      const dbExpenseType = expenseType === 'supplier_debt' ? 'other' : expenseType;
+      
       const { error } = await supabase.from('expenses').insert({
-        expense_type: expenseType,
+        expense_type: dbExpenseType,
         amount: parseFloat(amount),
         expense_date: format(expenseDate, 'yyyy-MM-dd'),
         description: description.trim(),
@@ -90,12 +150,38 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
         created_by: user?.id,
       });
       if (error) throw error;
+
+      // If paying supplier debt, update the stock movement
+      if (expenseType === 'supplier_debt' && selectedDebtId) {
+        const debt = supplierDebts.find(d => d.id === selectedDebtId);
+        if (debt) {
+          const newPaidAmount = debt.paid_amount + parseFloat(amount);
+          const newRemainingDebt = Math.max(0, debt.total_amount - newPaidAmount);
+          const newPaymentStatus = newRemainingDebt <= 0 ? 'paid' : 'partial';
+
+          const { error: updateError } = await supabase
+            .from('stock_movements')
+            .update({
+              paid_amount: newPaidAmount,
+              remaining_debt: newRemainingDebt,
+              payment_status: newPaymentStatus,
+            })
+            .eq('id', selectedDebtId);
+
+          if (updateError) throw updateError;
+        }
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
+      queryClient.invalidateQueries({ queryKey: ['supplier-debts'] });
+      queryClient.invalidateQueries({ queryKey: ['unified-dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['stock-movements'] });
       toast({
         title: 'Muvaffaqiyatli',
-        description: 'Rasxod muvaffaqiyatli qo\'shildi',
+        description: expenseType === 'supplier_debt' 
+          ? 'Qarz to\'lovi muvaffaqiyatli amalga oshirildi'
+          : 'Rasxod muvaffaqiyatli qo\'shildi',
       });
       resetForm();
       onOpenChange(false);
@@ -131,12 +217,41 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
       return;
     }
 
+    if (expenseType === 'supplier_debt' && !selectedDebtId) {
+      toast({
+        title: 'Xatolik',
+        description: 'Iltimos, qarz tanlang',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    // Validate payment amount doesn't exceed remaining debt
+    if (expenseType === 'supplier_debt' && selectedDebtId) {
+      const debt = supplierDebts.find(d => d.id === selectedDebtId);
+      if (debt && parseFloat(amount) > debt.remaining_debt) {
+        toast({
+          title: 'Xatolik',
+          description: `To'lov summasi qolgan qarzdan (${formatPrice(debt.remaining_debt)}) oshib ketdi`,
+          variant: 'destructive',
+        });
+        return;
+      }
+    }
+
     createMutation.mutate();
+  };
+
+  const handleExpenseTypeChange = (value: ExpenseType) => {
+    setExpenseType(value);
+    if (value !== 'supplier_debt') {
+      setSelectedDebtId(null);
+    }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Receipt className="h-5 w-5" />
@@ -144,21 +259,105 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
           </DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto flex-1 pr-2">
           {/* Expense Type */}
           <div className="space-y-2">
             <Label htmlFor="expense-type">Rasxod turi *</Label>
-            <Select value={expenseType} onValueChange={(v) => setExpenseType(v as ExpenseType)}>
+            <Select value={expenseType} onValueChange={(v) => handleExpenseTypeChange(v as ExpenseType)}>
               <SelectTrigger>
                 <SelectValue placeholder="Rasxod turini tanlang" />
               </SelectTrigger>
               <SelectContent>
                 {Object.entries(expenseTypeLabels).map(([key, label]) => (
-                  <SelectItem key={key} value={key}>{label}</SelectItem>
+                  <SelectItem key={key} value={key}>
+                    <span className="flex items-center gap-2">
+                      {key === 'supplier_debt' && <Truck className="h-4 w-4 text-orange-500" />}
+                      {label}
+                    </span>
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
+
+          {/* Supplier Debt Selection */}
+          {expenseType === 'supplier_debt' && (
+            <div className="space-y-2">
+              <Label>Qarzni tanlang *</Label>
+              {isLoadingDebts ? (
+                <div className="flex items-center justify-center p-4">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : supplierDebts.length === 0 ? (
+                <div className="flex flex-col items-center justify-center p-6 rounded-lg border border-dashed bg-muted/20">
+                  <AlertCircle className="h-8 w-8 text-muted-foreground mb-2" />
+                  <p className="text-sm text-muted-foreground text-center">
+                    Yetkazuvchilarga qarz yo'q
+                  </p>
+                </div>
+              ) : (
+                <ScrollArea className="h-[200px] rounded-lg border">
+                  <div className="p-2 space-y-2">
+                    {supplierDebts.map((debt) => {
+                      const paidPercentage = debt.total_amount > 0 
+                        ? (debt.paid_amount / debt.total_amount) * 100 
+                        : 0;
+                      const isSelected = selectedDebtId === debt.id;
+
+                      return (
+                        <div
+                          key={debt.id}
+                          onClick={() => setSelectedDebtId(debt.id)}
+                          className={cn(
+                            "p-3 rounded-lg border cursor-pointer transition-all",
+                            isSelected 
+                              ? "border-primary bg-primary/5 shadow-sm" 
+                              : "border-border hover:border-primary/50 hover:bg-muted/50"
+                          )}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center gap-2">
+                              <div className={cn(
+                                "flex h-8 w-8 items-center justify-center rounded-lg",
+                                isSelected ? "bg-primary text-primary-foreground" : "bg-orange-500/10"
+                              )}>
+                                <Truck className={cn(
+                                  "h-4 w-4",
+                                  isSelected ? "text-primary-foreground" : "text-orange-600"
+                                )} />
+                              </div>
+                              <div>
+                                <p className="font-medium text-sm">{debt.supplier}</p>
+                                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                                  <Package className="h-3 w-3" />
+                                  {debt.product_name}
+                                </div>
+                              </div>
+                            </div>
+                            <Badge variant={isSelected ? "default" : "outline"} className="text-xs">
+                              {formatPrice(debt.remaining_debt)}
+                            </Badge>
+                          </div>
+                          
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="text-muted-foreground">To'langan</span>
+                              <span className="font-medium">{paidPercentage.toFixed(0)}%</span>
+                            </div>
+                            <Progress value={paidPercentage} className="h-1.5" />
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="text-emerald-600">{formatPrice(debt.paid_amount)}</span>
+                              <span className="text-muted-foreground">/ {formatPrice(debt.total_amount)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </ScrollArea>
+              )}
+            </div>
+          )}
 
           {/* Amount */}
           <div className="space-y-2">
@@ -173,6 +372,11 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
               step="1000"
               required
             />
+            {expenseType === 'supplier_debt' && selectedDebtId && (
+              <p className="text-xs text-muted-foreground">
+                Qolgan qarz: {formatPrice(supplierDebts.find(d => d.id === selectedDebtId)?.remaining_debt || 0)}
+              </p>
+            )}
           </div>
 
           {/* Date */}
@@ -245,7 +449,7 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
           </div>
 
           {/* Actions */}
-          <div className="flex justify-end gap-3 pt-4">
+          <div className="flex justify-end gap-3 pt-4 sticky bottom-0 bg-background pb-2">
             <Button
               type="button"
               variant="outline"
