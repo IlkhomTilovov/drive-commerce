@@ -362,14 +362,14 @@ export const ExpenseModal: React.FC<ExpenseModalProps> = ({ open, onOpenChange }
           {/* Amount */}
           <div className="space-y-2">
             <Label htmlFor="amount">Summa *</Label>
-            <Input
+          <Input
               id="amount"
               type="number"
               placeholder="Miqdorni kiriting"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               min="0"
-              step="1000"
+              step="1"
               required
             />
             {expenseType === 'supplier_debt' && selectedDebtId && (
