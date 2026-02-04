@@ -20,6 +20,7 @@ export interface PaymentDetail {
   payment_method: string;
   created_at: string;
   status: string;
+  type: 'nasiya_payment' | 'stock_out'; // Added type to distinguish
 }
 
 export interface DebtDetail {
@@ -44,7 +45,7 @@ export const usePaymentDetails = (dateRange?: DateRange, enabled = false) => {
     queryKey: ['payment-details', rangeStart, rangeEnd],
     queryFn: async () => {
       // Get confirmed payments with contract and customer info
-      const { data: payments, error } = await supabase
+      const { data: payments, error: paymentsError } = await supabase
         .from('nasiya_payments')
         .select(`
           id,
@@ -65,11 +66,32 @@ export const usePaymentDetails = (dateRange?: DateRange, enabled = false) => {
         .lte('created_at', rangeEnd)
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      if (paymentsError) throw paymentsError;
 
-      // Get order items for each contract to get product names
+      // Get stock out movements for sales (reason = 'sale')
+      const { data: stockOuts, error: stockOutsError } = await supabase
+        .from('stock_movements')
+        .select(`
+          id,
+          quantity,
+          selling_price,
+          total_amount,
+          stock_date,
+          created_at,
+          reason,
+          product:products(name_uz, sku)
+        `)
+        .eq('movement_type', 'out')
+        .eq('reason', 'sale')
+        .gte('stock_date', rangeStart.split('T')[0])
+        .lte('stock_date', rangeEnd.split('T')[0])
+        .order('stock_date', { ascending: false });
+
+      if (stockOutsError) throw stockOutsError;
+
       const paymentDetails: PaymentDetail[] = [];
       
+      // Process nasiya payments
       for (const payment of payments || []) {
         const contract = payment.contract as any;
         let productNames: string[] = [];
@@ -100,8 +122,41 @@ export const usePaymentDetails = (dateRange?: DateRange, enabled = false) => {
           payment_method: payment.payment_method,
           created_at: payment.created_at,
           status: payment.status,
+          type: 'nasiya_payment',
         });
       }
+
+      // Process stock out sales
+      for (const stockOut of stockOuts || []) {
+        const product = stockOut.product as any;
+        const productName = product?.name_uz || 'Noma\'lum';
+        const sellingPrice = Number(stockOut.selling_price || 0);
+        const quantity = stockOut.quantity || 0;
+        const totalAmount = Number(stockOut.total_amount || (sellingPrice * quantity));
+
+        paymentDetails.push({
+          id: stockOut.id,
+          contract_id: undefined,
+          contract_number: 'Chiqim',
+          customer_name: 'Naqd sotuv',
+          product_names: [productName],
+          products: [{
+            name: productName,
+            price: sellingPrice,
+            quantity: quantity,
+          }],
+          amount: totalAmount,
+          payment_method: 'cash',
+          created_at: stockOut.stock_date || stockOut.created_at,
+          status: 'confirmed',
+          type: 'stock_out',
+        });
+      }
+
+      // Sort by date descending
+      paymentDetails.sort((a, b) => 
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
 
       return paymentDetails;
     },
